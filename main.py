@@ -13,6 +13,10 @@ try:
     from rtf_export import errors_to_rtf as _errors_to_rtf
 except BaseException:
     _errors_to_rtf = None
+try:
+    from img_prep import clean_for_print as _clean_for_print
+except BaseException:
+    _clean_for_print = None
 import io
 import json
 import os
@@ -9065,6 +9069,7 @@ def main(page: ft.Page):
                                              ft.dropdown.Option("25", "25mm")],
                                     value="25")
                 _ink = ft.Switch(label="省墨（纯黑/无底纹）", value=True)
+                _img = ft.Switch(label="印题图（照片转黑白）", value=False)
                 _lookup = ft.TextField(label="按编号查（如 001）", width=170, dense=True)
                 _lookup_txt = ft.Text("", size=12, color=C_TEXT2)
                 _busy = {"v": False}
@@ -9095,14 +9100,17 @@ def main(page: ft.Page):
                     if _mode == "remind":
                         st["pages"] = _render_error_pages(errs, mode="remind",
                                                           bind_left_mm=int(_bind.value or 0),
-                                                          ink_saver=bool(_ink.value))
+                                                          ink_saver=bool(_ink.value),
+                                                          use_images=bool(_img.value))
                         _show()
                         return
                     _bm = int(_bind.value or 0)
                     st["pages"] = _render_error_pages(errs, per_page=int(_pp.value or 6),
                                                       blank=bool(_bk.value), mode=_mode,
                                                       bind_left_mm=_bm,
-                                                      ink_saver=bool(_ink.value))
+                                                      ink_saver=bool(_ink.value),
+                                                      use_images=bool(_img.value),
+                                                      data_dir=DATA_DIR)
                     if not keep_idx:
                         st["idx"] = 0
                     st["idx"] = max(0, min(st["idx"], len(st["pages"]) - 1))
@@ -9221,6 +9229,7 @@ def main(page: ft.Page):
                     w.on_change = _regen
                 _bk.on_change = _regen
                 _ink.on_change = _regen
+                _img.on_change = _regen
 
                 def _do_lookup(e=None):
                     q = (_lookup.value or "").strip()
@@ -9251,7 +9260,7 @@ def main(page: ft.Page):
                     _head,
                     ft.Text("排好后导出 PDF，直接发给打印机 App 即可", size=12, color=C_TEXT2),
                     ft.Row([_subj, _md, _pp, _dr, _bk], spacing=10, wrap=True),
-                    ft.Row([_bind, _ink,
+                    ft.Row([_bind, _ink, _img,
                             ft.TextButton("↺ 全部标为未打印", on_click=_reset_printed)],
                            spacing=10, wrap=True),
                     ft.Row([_lookup, _lookup_txt], spacing=10, wrap=True),
