@@ -21,6 +21,17 @@ def _esc(s):
     return "".join(out)
 
 
+def _esc_multi(s):
+    """多行文本：保留缩进与换行（RTF 的 \\line + 不断行空格）。"""
+    out = []
+    for line in str(s).split("\n"):
+        stripped = line.lstrip(" ")
+        lead = len(line) - len(stripped)
+        # 行首空格用不换行空格，避免 Word 合并
+        out.append("\\u160?" * lead + _esc(stripped))
+    return "\\line ".join(out)
+
+
 def errors_to_rtf(items, title="池鱼错题卡", with_answer=False, bind_left_mm=0):
     """每道错题一个段落：编号 + 题目 + 错因 +（可选）答案 + 复习勾。"""
     left = int(1440 * (25 + bind_left_mm) / 25.4)  # twips：25mm 左边距 + 装订边
@@ -35,17 +46,17 @@ def errors_to_rtf(items, title="池鱼错题卡", with_answer=False, bind_left_m
 
     for i, e in enumerate(items, 1):
         no = e.get("no") or i
-        q = _esc((e.get("original") or e.get("question") or "（未填题干）")[:400])
+        q = _esc_multi((e.get("original") or e.get("question") or "（未填题干）")[:400])
         parts.append(r"\pard\sb120\b #%03d \b0 %s\par" % (int(no), q))
 
         mis = (e.get("mistake") or "").strip()
         if mis:
-            parts.append(r"\pard\li240\sb40 错在：%s\par" % _esc(mis[:300]))
+            parts.append(r"\pard\li240\sb40 错在：%s\par" % _esc_multi(mis[:300]))
 
         if with_answer:
             ans = (e.get("answer") or "").strip()
             if ans:
-                parts.append(r"\pard\li240 答案：%s\par" % _esc(ans[:400]))
+                parts.append(r"\pard\li240 答案：%s\par" % _esc_multi(ans[:400]))
 
         parts.append(r"\pard\li240\sb60 复习：□D1  □D3  □D7  □D15　　○对 △半对 ✗错\par")
 

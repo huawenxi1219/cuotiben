@@ -180,8 +180,8 @@ def render_error_pages(errors, per_page=6, blank=False, mode="question",
             cur_y += 6
 
             if mode == "answer":
-                for label, val in (("我的思路", e.get("idea") or ""),
-                                   ("错因", e.get("mistake") or ""),
+                for label, val in (("错因·卡在哪", e.get("mistake") or ""),
+                                   ("我的理解", e.get("idea") or ""),
                                    ("标准答案", e.get("answer") or "")):
                     if not str(val).strip():
                         continue
