@@ -4109,21 +4109,29 @@ def main(page: ft.Page):
                                 r = analyze_single_image(p)
                             except BaseException:
                                 r = None
-                            if r and (r.get("question") or "").strip():
+                            # 先把图片存进图库（识别失败也不丢图）
+                            rel = ""
+                            try:
+                                rel = copy_file_to_lib(p, IMAGES_DIR, IMG_EXTS) or ""
+                            except BaseException:
                                 rel = ""
-                                try:
-                                    rel = copy_file_to_lib(p, IMAGES_DIR, IMG_EXTS) or ""
-                                except BaseException:
-                                    rel = ""
+                            _q = str((r or {}).get("question") or "").strip()
+                            if _q:
                                 _results.append({
-                                    "q": str(r.get("question") or "").strip(),
-                                    "a": str(r.get("answer") or "").strip(),
-                                    "et": str(r.get("error_type") or "").strip(),
-                                    "kp": str(r.get("knowledge_point") or "").strip(),
-                                    "subj": str(r.get("subject") or "").strip(),
+                                    "q": _q,
+                                    "a": str((r or {}).get("answer") or "").strip(),
+                                    "et": str((r or {}).get("error_type") or "").strip(),
+                                    "kp": str((r or {}).get("knowledge_point") or "").strip(),
+                                    "subj": str((r or {}).get("subject") or "").strip(),
                                     "media": rel,
                                 })
                                 ok += 1
+                            elif rel:
+                                # 识别不出文字，但图还在：按「只有图」收进来，打印时可印图
+                                _results.append({
+                                    "q": "", "a": "", "et": "", "kp": "",
+                                    "subj": "", "media": rel, "no_text": True,
+                                })
                         try:
                             page.close(dlg)
                         except BaseException:
@@ -4164,7 +4172,8 @@ def main(page: ft.Page):
                     col.controls.append(ft.Row([
                         cb,
                         ft.Column([
-                            ft.Text(r["q"][:40].replace("\n", " "), size=13, color=C_TEXT),
+                            ft.Text((r["q"][:40].replace("\n", " ")) if r.get("q") else "（没识别出文字，按图片保存）",
+                                    size=13, color=C_TEXT if r.get("q") else "#FFB74D"),
                             ft.Text((r["kp"] or "未识别知识点"), size=11, color=C_TEXT2),
                         ], spacing=1, expand=True),
                         sd,
@@ -4181,7 +4190,8 @@ def main(page: ft.Page):
                         subj = (sd.value or subj_batch.value or "数学")
                         try:
                             save_error(subj, r["q"], [r["media"]] if r["media"] else [],
-                                       r["a"], [], r["et"], "", [], r["kp"])
+                                       r["a"], [], r["et"], "", [],
+                                       (r["kp"] if not r.get("no_text") else ""))
                             n += 1
                             by_subj[subj] = by_subj.get(subj, 0) + 1
                         except BaseException:
@@ -4191,7 +4201,7 @@ def main(page: ft.Page):
                     show_toast(f"✅ 已入库 {n} 道：{detail}", "green")
 
                 dlg2 = ft.AlertDialog(
-                    title=ft.Text(f"识别到 {ok} 道（共 {total} 张）"),
+                    title=ft.Text(f"识别到 {ok} 道 · 图片 {len(results)} 张（共 {total} 张）"),
                     content=ft.Container(content=ft.Column([
                         subj_batch,
                         ft.Text("勾掉不要的；科目是 AI 猜的，可逐条改", size=12, color=C_TEXT2),
@@ -4306,7 +4316,12 @@ def main(page: ft.Page):
                     original_input,
                     _mk_sym_bar(),
                 ], spacing=12)),
-                u_card(ft.Column([picker_col1], spacing=6)),
+                u_card(ft.Column([
+                    picker_col1,
+                    ft.Text("草稿太多识别不清？可以直接传搜题 App 的题干截图；"
+                            "或者保存后打印时打开「印题图」，会印成黑白线稿",
+                            size=11, color=C_TEXT2),
+                ], spacing=6)),
                 u_section("错因与思路", "🧠"),
                 u_card(ft.Column([
                     mistake_input,
