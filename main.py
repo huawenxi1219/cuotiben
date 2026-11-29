@@ -1884,6 +1884,18 @@ def next_error_no(subject):
         return 1
 
 
+def _norm_multiline(s):
+    """统一文本格式：制表符→4空格、去行尾空白、保留行首缩进与换行。"""
+    if not isinstance(s, str):
+        return ""
+    s = s.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ")
+    lines = [ln.rstrip() for ln in s.split("\n")]
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+    return "\n".join(lines)
+
 def save_error(subject, original="", original_media=None, answer="", answer_media=None,
                mistake="", idea="", idea_media=None, manual_tags="",
                status="未解决", mastery="", solution_media=None):
@@ -1893,6 +1905,10 @@ def save_error(subject, original="", original_media=None, answer="", answer_medi
         answer_media = []
     if idea_media is None:
         idea_media = []
+    original = _norm_multiline(original)
+    answer = _norm_multiline(answer)
+    mistake = _norm_multiline(mistake)
+    idea = _norm_multiline(idea)
     user_tags = [t.strip() for t in manual_tags.split(",") if t.strip()] if manual_tags.strip() else []
     data = load_jsonl(ERRORS_FILE)
     seen = set()
@@ -3866,20 +3882,22 @@ def main(page: ft.Page):
             original_input = ft.TextField(label="原题（题干）", multiline=True, min_lines=3,
                                            border_radius=14, filled=True, fill_color="#1F1F26",
                                            border_color="#414868", focused_border_color="#7AA2F7")
-            mistake_input = ft.TextField(label="错因", multiline=True, min_lines=2,
-                                         border_radius=14, filled=True, fill_color="#1F1F26",
-                                         border_color="#414868", focused_border_color="#7AA2F7")
-            answer_input = ft.TextField(label="标准答案", multiline=True, min_lines=2,
+            mistake_input = ft.TextField(
+                label="错因：当时卡在哪一步",
+                hint_text="例：求导找极值时会做，但没想清楚端点要不要带进去",
+                multiline=True, min_lines=2,
+                border_radius=14, filled=True, fill_color="#1F1F26",
+                border_color="#414868", focused_border_color="#7AA2F7")
+            answer_input = ft.TextField(label="标准答案（可直接粘贴，保留原排版）",
+                                        multiline=True, min_lines=3,
                                         border_radius=14, filled=True, fill_color="#1F1F26",
                                         border_color="#414868", focused_border_color="#7AA2F7")
-            idea_input = ft.TextField(label="我的思路：当时怎么想的、卡在哪一步（很重要）",
-                                      hint_text="例：我一开始想先求导找极值，但没想清楚端点要不要带进去",
-                                      multiline=True, min_lines=3,
-                                      border_radius=14, filled=True, fill_color="#1F1F26",
-                                      border_color="#414868", focused_border_color="#7AA2F7")
-            tags_input = ft.TextField(label="手动标签（逗号分隔）", multiline=False,
-                                      border_radius=14, filled=True, fill_color="#1F1F26",
-                                      border_color="#414868", focused_border_color="#7AA2F7")
+            idea_input = ft.TextField(
+                label="我的理解（用自己的人话讲一遍）",
+                hint_text="例：这题就是先看对称轴在哪，再比两端谁远；远的那端就是最小值",
+                multiline=True, min_lines=3,
+                border_radius=14, filled=True, fill_color="#1F1F26",
+                border_color="#414868", focused_border_color="#7AA2F7")
             status_dd = ft.Dropdown(
                 label="这道题现在什么状态",
                 options=[ft.dropdown.Option("未解决"), ft.dropdown.Option("待查"),
@@ -3962,12 +3980,7 @@ def main(page: ft.Page):
                                         answer_input.value += "\n\n" + a_text
                                     else:
                                         answer_input.value = a_text
-                            if result.get("knowledge_point"):
-                                current_tags = tags_input.value.strip()
-                                if current_tags:
-                                    tags_input.value = f"{current_tags}, {result['knowledge_point']}"
-                                else:
-                                    tags_input.value = result['knowledge_point']
+                            # 标签框已移除：知识点只用于自动打标（后台去做）
                             if result.get("error_type"):
                                 mistake_input.value = result['error_type']
                         time.sleep(0.5)
@@ -4050,7 +4063,7 @@ def main(page: ft.Page):
                 mis = mistake_input.value.strip()
                 ans = answer_input.value.strip()
                 idea = idea_input.value.strip()
-                tags = tags_input.value.strip()
+                tags = ""
                 if not orig and not original_files:
                     show_toast("请至少输入原题或拍照上传", "red")
                     return
@@ -4063,7 +4076,6 @@ def main(page: ft.Page):
                 mistake_input.value = ""
                 answer_input.value = ""
                 idea_input.value = ""
-                tags_input.value = ""
                 reset_picker1(keep=True)   # 文件已随 save_error 入库，只清列表不删文件
                 reset_picker2(keep=True)
                 reset_picker3(keep=True)
@@ -4327,7 +4339,6 @@ def main(page: ft.Page):
                     mistake_input,
                     idea_input,
                     answer_input,
-                    tags_input,
                 ], spacing=12)),
                 u_section("其他图片（可选）", "📎"),
                 u_card(ft.Column([
