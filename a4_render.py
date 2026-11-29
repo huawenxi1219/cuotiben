@@ -66,11 +66,52 @@ def _err_title(e):
     return ("（%s）" % tags[0]) if tags else "（未填题干）"
 
 
+def _first_media(e):
+    for k in ("question_media", "original_media", "answer_media", "idea_media"):
+        v = e.get(k)
+        if isinstance(v, (list, tuple)) and v:
+            return str(v[0])
+        if isinstance(v, str) and v.strip().startswith("images/"):
+            return v.strip()
+    return ""
+
+
+def _paste_bw(img, draw, e, x, y, w, h, data_dir):
+    """把错题照片处理成黑白后贴进 (x,y,w,h) 区域。"""
+    try:
+        from img_prep import clean_for_print
+    except BaseException:
+        return False
+    rel = _first_media(e)
+    if not rel:
+        return False
+    src = rel if os.path.isabs(rel) else os.path.join(data_dir or ".", rel)
+    if not os.path.exists(src):
+        return False
+    out = clean_for_print(src, os.path.join(data_dir or ".", "img_print"))
+    if not out:
+        return False
+    try:
+        from PIL import Image as _Img
+        pim = _Img.open(out).convert("RGB")
+        rw, rh = pim.size
+        # 不放大：小图放大只会糊成黑团；照片本身分辨率够
+        scale = min(w / rw, h / rh, 1.0)
+        nw, nh = max(1, int(rw * scale)), max(1, int(rh * scale))
+        pim = pim.resize((nw, nh), _Img.LANCZOS)
+        img.paste(pim, (int(x + (w - nw) / 2), int(y + (h - nh) / 2)))
+        return True
+    except BaseException:
+        return False
+
+
 def render_error_pages(errors, per_page=6, blank=False, mode="question",
-                       title="池鱼错题卡", start_no=1, bind_left_mm=0, ink_saver=True):
+                       title="池鱼错题卡", start_no=1, bind_left_mm=0, ink_saver=True,
+                       use_images=False, data_dir=None):
     if mode == "remind":
         return _render_remind_pages(errors, title=title, start_no=start_no,
-                                    bind_left_mm=bind_left_mm, ink_saver=ink_saver)
+                                    bind_left_mm=bind_left_mm, ink_saver=ink_saver,
+                                    use_images=use_images, data_dir=data_dir)
 
     per_page = per_page if per_page in LAYOUT else 6
     cols, rows = LAYOUT[per_page]
@@ -158,6 +199,9 @@ def render_error_pages(errors, per_page=6, blank=False, mode="question",
                 if box_bot - box_top > 50:
                     d.rounded_rectangle([inner_x, box_top, x + cw - 24, box_bot],
                                         radius=8, outline=(210, 210, 210), width=2)
+                    if use_images:
+                        _paste_bw(img, d, e, inner_x + 6, box_top + 6,
+                                  inner_w - 12, max(20, box_bot - box_top - 12), data_dir)
 
             fy = y + chh - 56
             d.text((inner_x, fy), "复习：□D1   □D3   □D7   □D15", font=f_tiny, fill=(110, 110, 110))
