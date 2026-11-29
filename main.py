@@ -7244,6 +7244,9 @@ def main(page: ft.Page):
                 search_row = ft.Row([search_input, local_search_btn, ai_search_btn], spacing=10)
                 ask_ai_btn = ft.ElevatedButton("🤖 结合我的错题问 AI", icon=ft.Icons.PSYCHOLOGY,
                                                on_click=_ask_with_errors)
+                export_btn = ft.ElevatedButton("🖨 导出题卡", icon=ft.Icons.PRINT,
+                                               bgcolor="#7AA2F7", color="#0B0D14",
+                                               on_click=lambda e: open_cards_for(subject))
 
                 _flt = {"v": "全部"}
                 _chips_row = ft.Row(spacing=8, wrap=True)
@@ -7789,6 +7792,7 @@ def main(page: ft.Page):
                             color="#7AA2F7"),
                     search_row,
                     ask_ai_btn,
+                    export_btn,
                     _chips_row,
                     search_status,
                     ft.Divider(height=1),
@@ -8959,7 +8963,7 @@ def main(page: ft.Page):
                     "笔记本": lambda: build_note_list_page(subject),
                     "思维导图": lambda: build_knowledge_page(subject),
                     "化学总图": lambda: _build_chem_map_page(),
-                    "错题卡排版": lambda: build_cards_page(),
+                    "错题卡排版": lambda: build_cards_page(_cards_subject["v"]),
                     "单词本": lambda: build_vocab_page(subject),
                     "金句": lambda: build_sentence_page(subject),
                 }
@@ -9029,7 +9033,13 @@ def main(page: ft.Page):
                         padding=4),
                 ], spacing=10, expand=True)
 
-            def build_cards_page():
+            _cards_subject = {"v": None}
+
+            def open_cards_for(subj):
+                _cards_subject["v"] = subj
+                open_function_page(subj, "错题卡排版")
+
+            def build_cards_page(subject=None):
                 """在 App 里直接排好 A4 错题卡，预览后导出 PDF/PNG 给打印机。"""
                 import base64 as _b64
 
@@ -9037,7 +9047,7 @@ def main(page: ft.Page):
 
                 _head = ft.Text("🖨 错题卡排版", size=20, weight=ft.FontWeight.W_700, color="#E8EBF5")
                 _info = ft.Text("", size=12, color=C_TEXT2)
-                _prev = ft.Container(expand=True, bgcolor="#FFFFFF", border_radius=8,
+                _prev = ft.Container(expand=True, height=380, bgcolor="#FFFFFF", border_radius=8,
                                      alignment=ft.alignment.center,
                                      content=ft.Text("正在排版…", color="#666"))
                 _pp = ft.Dropdown(label="每页题数", width=150, dense=True,
@@ -9062,7 +9072,7 @@ def main(page: ft.Page):
                                     options=[ft.dropdown.Option(x) for x in
                                              ["全部", "数学", "语文", "英语", "物理", "化学",
                                               "生物", "历史", "政治", "地理"]],
-                                    value="全部")
+                                    value=(subject or "全部"))
                 _bind = ft.Dropdown(label="装订边", width=130, dense=True,
                                     options=[ft.dropdown.Option("0", "不留"),
                                              ft.dropdown.Option("10", "10mm"),
@@ -9213,7 +9223,7 @@ def main(page: ft.Page):
                         _mark_printed(st.get("errs") or _collect())
                         show_toast("✅ 已导出 Word（已标记打印）", "green")
                     except Exception as ex:
-                        show_toast(f"导出失败：{str(ex)[:50]}", "red")
+                        show_toast(f"导出失败：{type(ex).__name__} {str(ex)[:60]}", "red")
 
                 def _save_png(e):
                     if not getattr(e, "path", "") or not st["pages"]:
@@ -10751,8 +10761,6 @@ def main(page: ft.Page):
                 ft.Container(height=26),
                 ft.Text("我的", size=28, weight=ft.FontWeight.W_700, color=C_TEXT),
                 u_card(ft.Column([
-                _row_btn(ft.ElevatedButton("🖨 错题卡排版 / 导出", icon=ft.Icons.PRINT,
-                                  on_click=lambda e: open_function_page(None, "错题卡排版"))),
                 _row_btn(ft.ElevatedButton("📄 导出学习档案(.md)", icon=ft.Icons.DOWNLOAD,
                                   on_click=lambda e: _use_picker(page, on_export_md).save_file(
                                       dialog_title="导出学习档案",
