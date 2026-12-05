@@ -5,7 +5,9 @@ try:
 except BaseException:
     _render_mindmap = None
 try:
-    from a4_render import render_error_pages as _render_error_pages, pages_to_pdf as _pages_to_pdf
+    from a4_render import (render_error_pages as _render_error_pages,
+                            render_custom_pages as _render_custom_pages,
+                            pages_to_pdf as _pages_to_pdf)
 except BaseException:
     _render_error_pages = None
     _pages_to_pdf = None
@@ -9109,6 +9111,13 @@ def main(page: ft.Page):
                 _lookup = ft.TextField(label="按编号查（如 001）", width=170, dense=True)
                 _lookup_txt = ft.Text("", size=12, color=C_TEXT2)
                 _busy = {"v": False}
+                _custom = ft.Switch(label="自定义排版（选哪些题、每道大小、排序）", value=False)
+                _custom_list = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO)
+                _custom_box = ft.Container(content=_custom_list, visible=False,
+                                           border=ft.border.all(1, "#2B3048"),
+                                           border_radius=10, padding=8)
+                st["cfg"] = {}       # event_id -> {"on": bool, "size": "small|mid|big"}
+                st["order"] = []     # 当前显示顺序（event_id 列表）
 
                 def _collect():
                     errs = load_jsonl(ERRORS_FILE)
@@ -9124,6 +9133,83 @@ def main(page: ft.Page):
                     errs = sorted(errs, key=lambda e: e.get("timestamp") or 0, reverse=True)
                     return errs
 
+                _SIZES = [("small", "小（选择题）"), ("mid", "中（标准）"), ("big", "大（大题）")]
+
+                def _cfg_get(eid):
+                    c = st["cfg"].get(eid)
+                    if c is None:
+                        c = {"on": True, "size": "mid"}
+                        st["cfg"][eid] = c
+                    return c
+
+                def _custom_items():
+                    errs = _collect()
+                    by_id = {str(e.get("event_id") or ""): e for e in errs}
+                    # 补全新出现的题（追加到末尾）
+                    for eid in by_id:
+                        if eid not in st["order"]:
+                            st["order"].append(eid)
+                    # 清理已不在范围内的 id
+                    st["order"] = [eid for eid in st["order"] if eid in by_id]
+                    out = []
+                    for eid in st["order"]:
+                        c = _cfg_get(eid)
+                        if c.get("on"):
+                            out.append({"err": by_id[eid], "size": c.get("size", "mid")})
+                    return out
+
+                def _rebuild_custom_list():
+                    errs = _collect()
+                    by_id = {str(e.get("event_id") or ""): e for e in errs}
+                    for eid in by_id:
+                        if eid not in st["order"]:
+                            st["order"].append(eid)
+                    st["order"] = [eid for eid in st["order"] if eid in by_id]
+                    rows = []
+                    for i, eid in enumerate(st["order"]):
+                        e = by_id[eid]
+                        c = _cfg_get(eid)
+                        cb = ft.Checkbox(value=bool(c.get("on")), label="")
+                        dd = ft.Dropdown(options=[ft.dropdown.Option(k, v) for k, v in _SIZES],
+                                         value=c.get("size", "mid"), width=120, dense=True,
+                                         text_size=12)
+                        no = e.get("no")
+                        title = _err_title(e)[:26].replace("\n", " ")
+                        lab = ft.Text(f"{str(no or '?').zfill(3)} {title}",
+                                      size=12, color=C_TEXT, expand=True)
+
+                        def _mk_cb(_cb, _eid):
+                            def f(ev):
+                                _cfg_get(_eid)["on"] = _cb.value
+                                _regen()
+                            return f
+
+                        def _mk_dd(_dd, _eid):
+                            def f(ev):
+                                _cfg_get(_eid)["size"] = _dd.value
+                                _regen()
+                            return f
+
+                        def _mk_move(_i, _delta):
+                            def f(ev):
+                                j = _i + _delta
+                                if 0 <= j < len(st["order"]):
+                                    st["order"][_i], st["order"][j] = st["order"][j], st["order"][_i]
+                                    _rebuild_custom_list()
+                                    _regen()
+                            return f
+
+                        cb.on_change = _mk_cb(cb, eid)
+                        dd.on_change = _mk_dd(dd, eid)
+                        up = ft.IconButton(ft.Icons.ARROW_UPWARD, icon_size=16,
+                                           on_click=_mk_move(i, -1), width=32)
+                        dn = ft.IconButton(ft.Icons.ARROW_DOWNWARD, icon_size=16,
+                                           on_click=_mk_move(i, 1), width=32)
+                        rows.append(ft.Row([cb, lab, dd, up, dn], spacing=4,
+                                           vertical_alignment=ft.CrossAxisAlignment.CENTER))
+                    _custom_list.controls = rows if rows else [ft.Text("当前范围内没有错题", color=C_TEXT2)]
+                    page.update()
+
                 def _refresh(keep_idx=False):
                     if _render_error_pages is None:
                         _prev.content = ft.Text("缺少 Pillow，无法排版", color="#C33")
@@ -9138,6 +9224,17 @@ def main(page: ft.Page):
                                                           bind_left_mm=int(_bind.value or 0),
                                                           ink_saver=bool(_ink.value),
                                                           use_images=bool(_img.value))
+                        _show()
+                        return
+                    if bool(_custom.value):
+                        _bm2 = int(_bind.value or 0)
+                        st["pages"] = _render_custom_pages(
+                            _custom_items(), mode=_mode, bind_left_mm=_bm2,
+                            ink_saver=bool(_ink.value), use_images=bool(_img.value),
+                            data_dir=DATA_DIR)
+                        if not keep_idx:
+                            st["idx"] = 0
+                        st["idx"] = max(0, min(st["idx"], len(st["pages"]) - 1))
                         _show()
                         return
                     _bm = int(_bind.value or 0)
@@ -9267,6 +9364,14 @@ def main(page: ft.Page):
                 _ink.on_change = _regen
                 _img.on_change = _regen
 
+                def _on_custom(e):
+                    _custom_box.visible = bool(_custom.value)
+                    if _custom.value:
+                        _rebuild_custom_list()
+                    _regen()
+
+                _custom.on_change = _on_custom
+
                 def _do_lookup(e=None):
                     q = (_lookup.value or "").strip()
                     if not q.isdigit():
@@ -9299,6 +9404,8 @@ def main(page: ft.Page):
                     ft.Row([_bind, _ink, _img,
                             ft.TextButton("↺ 全部标为未打印", on_click=_reset_printed)],
                            spacing=10, wrap=True),
+                    _custom,
+                    _custom_box,
                     ft.Row([_lookup, _lookup_txt], spacing=10, wrap=True),
                     _info,
                     ft.Row([
