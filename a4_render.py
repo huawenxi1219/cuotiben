@@ -151,24 +151,20 @@ def _draw_card(d, img, e, x, y, cw, chh, mode, no, fonts, ink_text, ink_line,
             d.text((inner_x, cur_y), f"【{label}】", font=f_tiny, fill=(80, 80, 80))
             cur_y += 38
             for line in _wrap(d, val, f_small, inner_w, max_lines=5):
-                if cur_y > y + chh - 130:
+                if cur_y > y + chh - 60:
                     break
                 d.text((inner_x + 6, cur_y), line, font=f_small, fill=ink_text)
                 cur_y += 44
             cur_y += 4
     else:
         box_top = cur_y
-        box_bot = y + chh - 86
+        box_bot = y + chh - 40
         if box_bot - box_top > 50:
             d.rounded_rectangle([inner_x, box_top, x + cw - 24, box_bot],
                                 radius=8, outline=(210, 210, 210), width=2)
             if use_images:
                 _paste_bw(img, d, e, inner_x + 6, box_top + 6,
                           inner_w - 12, max(20, box_bot - box_top - 12), data_dir)
-
-    fy = y + chh - 56
-    d.text((inner_x, fy), "复习：□D1   □D3   □D7   □D15", font=f_tiny, fill=(110, 110, 110))
-    d.text((x + cw - 24, fy), "○对  △半对  ✗错", font=f_tiny, fill=(150, 150, 150), anchor="ra")
 
 
 def _fonts_for():
@@ -410,13 +406,11 @@ def _render_remind_pages(errors, title="池鱼错题卡", start_no=1, per_page=8
                         d.text((ix + 84, cy), ln, font=f_txt, fill=(40, 40, 40))
                         cy += 42
             _key = (e.get("answer") or "").strip()
-            if _key and cy < y + chh - 34:
+            if _key and cy < y + chh - 20:
                 d.text((ix, cy), "关键：", font=f_tiny, fill=(50, 100, 50))
                 lines = _wrap(d, _key, f_txt, iw - 84, max_lines=1)
                 if lines:
                     d.text((ix + 84, cy), lines[0], font=f_txt, fill=(40, 40, 40))
-            d.text((x + cw - 20, y + chh - 28), "□ 再看一遍", font=f_tiny,
-                   fill=(150, 150, 150), anchor="ra")
         d.text((left, A4_H - 62), "提醒卡：只提醒错因与关键一步，不重做；看完打勾即可",
                font=f_tiny, fill=(150, 150, 150))
         pages.append(img)
