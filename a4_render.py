@@ -127,12 +127,19 @@ def _draw_card(d, img, e, x, y, cw, chh, mode, no, fonts, ink_text, ink_line,
         d.text((x + cw - 24, cur_y + 6), meta, font=f_tiny, fill=(120, 120, 120), anchor="ra")
     cur_y += 56
 
-    # 小卡片字号自动缩小，保证题干放得下
-    q_font = f_q if chh >= 620 else (fonts["q_small"] if "q_small" in fonts else f_q)
-    title_lines = _wrap(d, _err_title(e), q_font, inner_w, max_lines=5 if mode == "answer" else 8)
+    # 字号按卡片高度 + 题干长度自适应：小卡 + 长题干 → 更小字号，放得下更多
+    q_font = f_q
+    title_text = _err_title(e)
+    if chh < 620:
+        q_font = fonts["q_small"] if "q_small" in fonts else f_q
+    if chh < 520 and len(title_text) > 60:
+        q_font = fonts.get("q_xs", q_font)
+    line_h = 56 if q_font == f_q else (46 if q_font == fonts.get("q_small") else 38)
+    title_lines = _wrap(d, title_text, q_font, inner_w,
+                        max_lines=5 if mode == "answer" else 9)
     for line in title_lines:
         d.text((inner_x, cur_y), line, font=q_font, fill=ink_text)
-        cur_y += (56 if q_font == f_q else 46)
+        cur_y += line_h
     cur_y += 6
 
     if mode == "answer":
@@ -169,6 +176,7 @@ def _fonts_for():
         "no": _font(38, True),
         "q": _font(42),
         "q_small": _font(34),
+        "q_xs": _font(28),
         "small": _font(34),
         "tiny": _font(28),
     }
@@ -185,6 +193,15 @@ def _page_header(d, left, title, extra, pi, total_pages, first_no, last_no, bind
         bx = left - int(6 * MM)
         for yy in range(160, A4_H - 60, 46):
             d.line([(bx, yy), (bx, yy + 18)], fill=(215, 215, 215), width=1)
+
+
+def _page_footer(d, left, pi, total, font):
+    """最底部页码（居中），并保留左侧的按编号搜索提示。"""
+    d.text((A4_W // 2, A4_H - 46), f"— {pi + 1} / {total} —",
+           font=font, fill=(120, 120, 120), anchor="mm")
+    d.text((left, A4_H - 70),
+           "改状态：在 App 错题本里按编号搜索 → 改成「已解决」／「待查」",
+           font=font, fill=(150, 150, 150))
 
 
 def render_error_pages(errors, per_page=6, blank=False, mode="question",
@@ -231,9 +248,7 @@ def render_error_pages(errors, per_page=6, blank=False, mode="question",
             _draw_card(d, img, e, x, y, cw, chh, mode, no, fonts, ink_text, ink_line,
                        use_images, data_dir)
 
-        d.text((left, A4_H - 70),
-               "改状态：在 App 错题本里按编号搜索 → 改成「已解决」／「待查」",
-               font=fonts["tiny"], fill=(150, 150, 150))
+        _page_footer(d, left, pi, total_pages, fonts["tiny"])
         pages.append(img)
     return pages
 
@@ -276,13 +291,16 @@ def render_custom_pages(items, mode="question", title="池鱼错题卡", start_n
             chh = int(h * unit_h + (h - 1) * gap)
             _draw_card(d, img, e, left, y, cw, chh, mode, no, fonts, ink_text, ink_line,
                        use_images, data_dir)
-        d.text((left, A4_H - 70), "改状态：在 App 错题本里按编号搜索 → 改成「已解决」／「待查」",
-               font=fonts["tiny"], fill=(150, 150, 150))
+        _page_footer(d, left, pi, total_pages, fonts["tiny"])
         pages.append(img)
 
     for item in items:
         e = item.get("err") or {}
-        h = SIZE_UNITS.get(item.get("size"), 1)
+        # 支持两种传参：units(1..6) 或 size(小/中/大)
+        h = item.get("units")
+        if h is None:
+            h = SIZE_UNITS.get(item.get("size"), 2)
+        h = int(h)
         if h < 1:
             h = 1
         if h > CUSTOM_ROWS:
@@ -307,11 +325,16 @@ def render_custom_pages(items, mode="question", title="池鱼错题卡", start_n
     for pi, img in enumerate(pages):
         d2 = ImageDraw.Draw(img)
         f_meta = _font(30)
+        f_tiny = _font(28)
         # 覆盖右上角页码文字区域
         d2.rectangle([A4_W - MARGIN - 480, 66, A4_W - MARGIN, 120], fill=(255, 255, 255))
         first, last = page_ranges[pi] if pi < len(page_ranges) else (0, 0)
         d2.text((A4_W - MARGIN, 84), f"第 {pi + 1}/{total} 页 · 编号 {first:03d}–{last:03d}",
                 font=f_meta, fill=(110, 110, 110), anchor="ra")
+        # 覆盖底部页码
+        d2.rectangle([A4_W // 2 - 160, A4_H - 66, A4_W // 2 + 160, A4_H - 26], fill=(255, 255, 255))
+        d2.text((A4_W // 2, A4_H - 46), f"— {pi + 1} / {total} —",
+                font=f_tiny, fill=(120, 120, 120), anchor="mm")
         final.append(img)
     return final
 

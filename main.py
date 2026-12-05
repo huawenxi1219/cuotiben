@@ -9138,7 +9138,7 @@ def main(page: ft.Page):
                 def _cfg_get(eid):
                     c = st["cfg"].get(eid)
                     if c is None:
-                        c = {"on": True, "size": "mid"}
+                        c = {"on": True, "h": 2}
                         st["cfg"][eid] = c
                     return c
 
@@ -9155,7 +9155,7 @@ def main(page: ft.Page):
                     for eid in st["order"]:
                         c = _cfg_get(eid)
                         if c.get("on"):
-                            out.append({"err": by_id[eid], "size": c.get("size", "mid")})
+                            out.append({"err": by_id[eid], "units": int(c.get("h", 2))})
                     return out
 
                 def _rebuild_custom_list():
@@ -9170,9 +9170,9 @@ def main(page: ft.Page):
                         e = by_id[eid]
                         c = _cfg_get(eid)
                         cb = ft.Checkbox(value=bool(c.get("on")), label="")
-                        dd = ft.Dropdown(options=[ft.dropdown.Option(k, v) for k, v in _SIZES],
-                                         value=c.get("size", "mid"), width=120, dense=True,
-                                         text_size=12)
+                        hval = int(c.get("h", 2))
+                        htxt = ft.Text(str(hval), size=13, color="#7AA2F7", width=18,
+                                       text_align=ft.TextAlign.CENTER)
                         no = e.get("no")
                         title = _err_title(e)[:26].replace("\n", " ")
                         lab = ft.Text(f"{str(no or '?').zfill(3)} {title}",
@@ -9184,9 +9184,11 @@ def main(page: ft.Page):
                                 _regen()
                             return f
 
-                        def _mk_dd(_dd, _eid):
+                        def _mk_h(_eid, _delta):
                             def f(ev):
-                                _cfg_get(_eid)["size"] = _dd.value
+                                c2 = _cfg_get(_eid)
+                                c2["h"] = max(1, min(6, int(c2.get("h", 2)) + _delta))
+                                _rebuild_custom_list()
                                 _regen()
                             return f
 
@@ -9200,12 +9202,15 @@ def main(page: ft.Page):
                             return f
 
                         cb.on_change = _mk_cb(cb, eid)
-                        dd.on_change = _mk_dd(dd, eid)
+                        minus = ft.IconButton(ft.Icons.REMOVE, icon_size=16,
+                                              on_click=_mk_h(eid, -1), width=30)
+                        plus = ft.IconButton(ft.Icons.ADD, icon_size=16,
+                                             on_click=_mk_h(eid, 1), width=30)
                         up = ft.IconButton(ft.Icons.ARROW_UPWARD, icon_size=16,
                                            on_click=_mk_move(i, -1), width=32)
                         dn = ft.IconButton(ft.Icons.ARROW_DOWNWARD, icon_size=16,
                                            on_click=_mk_move(i, 1), width=32)
-                        rows.append(ft.Row([cb, lab, dd, up, dn], spacing=4,
+                        rows.append(ft.Row([cb, lab, minus, htxt, plus, up, dn], spacing=3,
                                            vertical_alignment=ft.CrossAxisAlignment.CENTER))
                     _custom_list.controls = rows if rows else [ft.Text("当前范围内没有错题", color=C_TEXT2)]
                     page.update()
