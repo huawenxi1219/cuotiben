@@ -96,12 +96,53 @@ jobs:
           if [ "$ok" != "1" ]; then echo "❌ 无法获取完整 CPython 包"; exit 1; fi
           ls -la "$DIR"
 
+      - name: 配置 Gradle 镜像（防 Kotlin 依赖下载失败）
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+          allprojects {
+              buildscript {
+                  repositories {
+                      maven { url 'https://maven.aliyun.com/repository/central' }
+                      maven { url 'https://maven.aliyun.com/repository/google' }
+                      maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+                      maven { url 'https://maven.aliyun.com/repository/public' }
+                      mavenCentral()
+                      google()
+                      gradlePluginPortal()
+                  }
+              }
+              repositories {
+                  maven { url 'https://maven.aliyun.com/repository/central' }
+                  maven { url 'https://maven.aliyun.com/repository/google' }
+                  maven { url 'https://maven.aliyun.com/repository/public' }
+                  mavenCentral()
+                  google()
+              }
+          }
+          beforeSettings { settings ->
+              settings.pluginManagement {
+                  repositories {
+                      maven { url 'https://maven.aliyun.com/repository/central' }
+                      maven { url 'https://maven.aliyun.com/repository/google' }
+                      maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+                      maven { url 'https://maven.aliyun.com/repository/public' }
+                      mavenCentral()
+                      google()
+                      gradlePluginPortal()
+                  }
+              }
+          }
+          GRADLE
+          echo "✅ 已写入 ~/.gradle/init.d/mirror.gradle"
+          cat ~/.gradle/init.d/mirror.gradle
+
       - name: 打包 APK（用命令行参数传签名）
         run: |
           set -uo pipefail
           df -h /home/runner
           ok=0
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4; do
             echo "===== 第 $attempt 次打包 ====="
             rm -rf build
             if flet build apk \
