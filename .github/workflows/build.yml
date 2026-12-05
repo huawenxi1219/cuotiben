@@ -100,38 +100,18 @@ jobs:
         run: |
           mkdir -p ~/.gradle/init.d
           cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
-          allprojects {
-              buildscript {
-                  repositories {
-                      maven { url 'https://maven.aliyun.com/repository/central' }
-                      maven { url 'https://maven.aliyun.com/repository/google' }
-                      maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
-                      maven { url 'https://maven.aliyun.com/repository/public' }
-                      mavenCentral()
-                      google()
-                      gradlePluginPortal()
-                  }
-              }
-              repositories {
+          println "[mirror-init] loaded"
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories {
                   maven { url 'https://maven.aliyun.com/repository/central' }
                   maven { url 'https://maven.aliyun.com/repository/google' }
+                  maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
                   maven { url 'https://maven.aliyun.com/repository/public' }
                   mavenCentral()
                   google()
+                  gradlePluginPortal()
               }
-          }
-          beforeSettings { settings ->
-              settings.pluginManagement {
-                  repositories {
-                      maven { url 'https://maven.aliyun.com/repository/central' }
-                      maven { url 'https://maven.aliyun.com/repository/google' }
-                      maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
-                      maven { url 'https://maven.aliyun.com/repository/public' }
-                      mavenCentral()
-                      google()
-                      gradlePluginPortal()
-                  }
-              }
+              println "[mirror-init] pluginManagement repos injected"
           }
           GRADLE
           echo "✅ 已写入 ~/.gradle/init.d/mirror.gradle"
