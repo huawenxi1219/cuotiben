@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
-"""错题卡：装订边 + 省墨模式。
+"""错题卡渲染：装订边 + 省墨 + 自定义排版。
 
 - bind_left_mm：左侧留出打孔/装订的空白（默认 0）
 - ink_saver：纯黑字 + 细灰线，不要底色块（省墨、也更清楚）
+- render_error_pages：固定每页 N 题
+- render_custom_pages：自定义排版（每道题可选 小/中/大，自由排序与取舍）
 """
 import io
 import os
@@ -23,6 +25,10 @@ FONT_CANDIDATES = [
 ]
 
 LAYOUT = {1: (1, 1), 2: (1, 2), 3: (1, 3), 4: (2, 2), 5: (2, 3), 6: (2, 3)}
+
+# 自定义排版的「行高单元」：一页分成 6 个单元；小=1 中=2 大=3
+CUSTOM_ROWS = 6
+SIZE_UNITS = {"small": 1, "mid": 2, "big": 3}
 
 
 def _font(size, bold=False):
@@ -95,7 +101,6 @@ def _paste_bw(img, draw, e, x, y, w, h, data_dir):
         from PIL import Image as _Img
         pim = _Img.open(out).convert("RGB")
         rw, rh = pim.size
-        # 不放大：小图放大只会糊成黑团；照片本身分辨率够
         scale = min(w / rw, h / rh, 1.0)
         nw, nh = max(1, int(rw * scale)), max(1, int(rh * scale))
         pim = pim.resize((nw, nh), _Img.LANCZOS)
@@ -103,6 +108,83 @@ def _paste_bw(img, draw, e, x, y, w, h, data_dir):
         return True
     except BaseException:
         return False
+
+
+def _draw_card(d, img, e, x, y, cw, chh, mode, no, fonts, ink_text, ink_line,
+               use_images=False, data_dir=None):
+    """在 (x,y,cw,chh) 区域画一张错题卡。"""
+    f_no, f_q, f_small, f_tiny = fonts["no"], fonts["q"], fonts["small"], fonts["tiny"]
+
+    d.rounded_rectangle([x, y, x + cw, y + chh], radius=18, outline=ink_line, width=3)
+    inner_x, inner_w = x + 24, cw - 48
+    cur_y = y + 22
+
+    d.text((inner_x, cur_y), f"{no:03d}", font=f_no, fill=(150, 40, 40))
+    meta = " ".join(str(v) for v in [e.get("subject") or "",
+                                     (e.get("tags") or [""])[0] if e.get("tags") else "",
+                                     e.get("mastery") or ""] if v)
+    if meta:
+        d.text((x + cw - 24, cur_y + 6), meta, font=f_tiny, fill=(120, 120, 120), anchor="ra")
+    cur_y += 56
+
+    # 小卡片字号自动缩小，保证题干放得下
+    q_font = f_q if chh >= 620 else (fonts["q_small"] if "q_small" in fonts else f_q)
+    title_lines = _wrap(d, _err_title(e), q_font, inner_w, max_lines=5 if mode == "answer" else 8)
+    for line in title_lines:
+        d.text((inner_x, cur_y), line, font=q_font, fill=ink_text)
+        cur_y += (56 if q_font == f_q else 46)
+    cur_y += 6
+
+    if mode == "answer":
+        for label, val in (("错因·卡在哪", e.get("mistake") or ""),
+                           ("我的理解", e.get("idea") or ""),
+                           ("标准答案", e.get("answer") or "")):
+            if not str(val).strip():
+                continue
+            d.text((inner_x, cur_y), f"【{label}】", font=f_tiny, fill=(80, 80, 80))
+            cur_y += 38
+            for line in _wrap(d, val, f_small, inner_w, max_lines=5):
+                if cur_y > y + chh - 130:
+                    break
+                d.text((inner_x + 6, cur_y), line, font=f_small, fill=ink_text)
+                cur_y += 44
+            cur_y += 4
+    else:
+        box_top = cur_y
+        box_bot = y + chh - 86
+        if box_bot - box_top > 50:
+            d.rounded_rectangle([inner_x, box_top, x + cw - 24, box_bot],
+                                radius=8, outline=(210, 210, 210), width=2)
+            if use_images:
+                _paste_bw(img, d, e, inner_x + 6, box_top + 6,
+                          inner_w - 12, max(20, box_bot - box_top - 12), data_dir)
+
+    fy = y + chh - 56
+    d.text((inner_x, fy), "复习：□D1   □D3   □D7   □D15", font=f_tiny, fill=(110, 110, 110))
+    d.text((x + cw - 24, fy), "○对  △半对  ✗错", font=f_tiny, fill=(150, 150, 150), anchor="ra")
+
+
+def _fonts_for():
+    return {
+        "no": _font(38, True),
+        "q": _font(42),
+        "q_small": _font(34),
+        "small": _font(34),
+        "tiny": _font(28),
+    }
+
+
+def _page_header(d, left, title, extra, pi, total_pages, first_no, last_no, bind_left_mm, ink_text, ink_line):
+    f_title = _font(52, True)
+    f_meta = _font(30)
+    d.text((left, 66), f"{title} · {extra}" if extra else title, font=f_title, fill=ink_text)
+    d.text((A4_W - MARGIN, 84), f"第 {pi + 1}/{total_pages} 页 · 编号 {first_no:03d}–{last_no:03d}",
+           font=f_meta, fill=(110, 110, 110), anchor="ra")
+    d.line([(left, 146), (A4_W - MARGIN, 146)], fill=ink_line, width=2)
+    if bind_left_mm > 0:
+        bx = left - int(6 * MM)
+        for yy in range(160, A4_H - 60, 46):
+            d.line([(bx, yy), (bx, yy + 18)], fill=(215, 215, 215), width=1)
 
 
 def render_error_pages(errors, per_page=6, blank=False, mode="question",
@@ -115,13 +197,7 @@ def render_error_pages(errors, per_page=6, blank=False, mode="question",
 
     per_page = per_page if per_page in LAYOUT else 6
     cols, rows = LAYOUT[per_page]
-    f_title = _font(52, True)
-    f_meta = _font(30)
-    f_no = _font(38, True)
-    f_q = _font(42)
-    f_small = _font(34)
-    f_tiny = _font(28)
-
+    fonts = _fonts_for()
     left = MARGIN + int(bind_left_mm * MM)
     ink_line = (170, 170, 170) if ink_saver else (150, 150, 150)
     ink_text = (0, 0, 0) if ink_saver else (20, 20, 20)
@@ -135,19 +211,10 @@ def render_error_pages(errors, per_page=6, blank=False, mode="question",
         chunk = items[pi * per_page:(pi + 1) * per_page]
         img = Image.new("RGB", (A4_W, A4_H), (255, 255, 255))
         d = ImageDraw.Draw(img)
-
-        d.text((left, 66), f"{title} · {extra}" if extra else title, font=f_title, fill=ink_text)
         first_no = start_no + pi * per_page
         last_no = first_no + len(chunk) - 1
-        d.text((A4_W - MARGIN, 84), f"第 {pi + 1}/{total_pages} 页 · 编号 {first_no:03d}–{last_no:03d}",
-               font=f_meta, fill=(110, 110, 110), anchor="ra")
-        d.line([(left, 146), (A4_W - MARGIN, 146)], fill=ink_line, width=2)
-
-        # 装订线提示（很淡的虚线）
-        if bind_left_mm > 0:
-            bx = left - int(6 * MM)
-            for yy in range(160, A4_H - 60, 46):
-                d.line([(bx, yy), (bx, yy + 18)], fill=(215, 215, 215), width=1)
+        _page_header(d, left, title, extra, pi, total_pages, first_no, last_no,
+                     bind_left_mm, ink_text, ink_line)
 
         top = 180
         usable_h = A4_H - top - MARGIN - 50
@@ -159,60 +226,94 @@ def render_error_pages(errors, per_page=6, blank=False, mode="question",
             r, c = divmod(i, cols)
             x = left + c * (cw + gap)
             y = top + r * (chh + gap)
-            d.rounded_rectangle([x, y, x + cw, y + chh], radius=18,
-                                outline=ink_line, width=3)
-            inner_x, inner_w = x + 24, cw - 48
-            cur_y = y + 22
-
             _no = e.get("no")
             no = int(_no) if str(_no or "").isdigit() else (first_no + i)
-            d.text((inner_x, cur_y), f"{no:03d}", font=f_no, fill=(150, 40, 40))
-            meta = " ".join(str(v) for v in [e.get("subject") or "",
-                                             (e.get("tags") or [""])[0] if e.get("tags") else "",
-                                             e.get("mastery") or ""] if v)
-            if meta:
-                d.text((x + cw - 24, cur_y + 6), meta, font=f_tiny, fill=(120, 120, 120), anchor="ra")
-            cur_y += 56
-
-            for line in _wrap(d, _err_title(e), f_q, inner_w, max_lines=5 if mode == "answer" else 8):
-                d.text((inner_x, cur_y), line, font=f_q, fill=ink_text)
-                cur_y += 56
-            cur_y += 6
-
-            if mode == "answer":
-                for label, val in (("错因·卡在哪", e.get("mistake") or ""),
-                                   ("我的理解", e.get("idea") or ""),
-                                   ("标准答案", e.get("answer") or "")):
-                    if not str(val).strip():
-                        continue
-                    d.text((inner_x, cur_y), f"【{label}】", font=f_tiny, fill=(80, 80, 80))
-                    cur_y += 38
-                    for line in _wrap(d, val, f_small, inner_w, max_lines=5):
-                        if cur_y > y + chh - 130:
-                            break
-                        d.text((inner_x + 6, cur_y), line, font=f_small, fill=ink_text)
-                        cur_y += 44
-                    cur_y += 4
-            else:
-                box_top = cur_y
-                box_bot = y + chh - 86
-                if box_bot - box_top > 50:
-                    d.rounded_rectangle([inner_x, box_top, x + cw - 24, box_bot],
-                                        radius=8, outline=(210, 210, 210), width=2)
-                    if use_images:
-                        _paste_bw(img, d, e, inner_x + 6, box_top + 6,
-                                  inner_w - 12, max(20, box_bot - box_top - 12), data_dir)
-
-            fy = y + chh - 56
-            d.text((inner_x, fy), "复习：□D1   □D3   □D7   □D15", font=f_tiny, fill=(110, 110, 110))
-            d.text((x + cw - 24, fy), "○对  △半对  ✗错", font=f_tiny, fill=(150, 150, 150),
-                   anchor="ra")
+            _draw_card(d, img, e, x, y, cw, chh, mode, no, fonts, ink_text, ink_line,
+                       use_images, data_dir)
 
         d.text((left, A4_H - 70),
                "改状态：在 App 错题本里按编号搜索 → 改成「已解决」／「待查」",
-               font=f_tiny, fill=(150, 150, 150))
+               font=fonts["tiny"], fill=(150, 150, 150))
         pages.append(img)
     return pages
+
+
+def render_custom_pages(items, mode="question", title="池鱼错题卡", start_no=1,
+                        bind_left_mm=0, ink_saver=True, use_images=False, data_dir=None):
+    """自定义排版：items = [{"err": {...}, "size": "small|mid|big"}, ...]
+
+    全宽卡片，按 小/中/大 决定高度（1/2/3 个行单元），按顺序竖排，
+    放不下自动换页。
+    """
+    fonts = _fonts_for()
+    left = MARGIN + int(bind_left_mm * MM)
+    ink_line = (170, 170, 170) if ink_saver else (150, 150, 150)
+    ink_text = (0, 0, 0) if ink_saver else (20, 20, 20)
+    extra = {"answer": "答案版", "question": "题目版"}.get(mode, "")
+
+    top = 180
+    usable_h = A4_H - top - MARGIN - 50
+    gap = 30
+    unit_h = (usable_h - (CUSTOM_ROWS - 1) * gap) / CUSTOM_ROWS
+    cw = A4_W - left - MARGIN
+
+    pages = []
+    page_items = []       # 当前页的 [(y, h, e)]
+    page_ranges = []      # 每页的 (first_no, last_no)
+    cur_units = 0
+    seq_no = start_no
+
+    def flush(pi, total_pages):
+        img = Image.new("RGB", (A4_W, A4_H), (255, 255, 255))
+        d = ImageDraw.Draw(img)
+        nos = [n for _, _, _, n in page_items]
+        first = nos[0] if nos else seq_no
+        last = nos[-1] if nos else seq_no
+        page_ranges.append((first, last))
+        _page_header(d, left, title, extra, pi, total_pages,
+                     first, last, bind_left_mm, ink_text, ink_line)
+        for y, h, e, no in page_items:
+            chh = int(h * unit_h + (h - 1) * gap)
+            _draw_card(d, img, e, left, y, cw, chh, mode, no, fonts, ink_text, ink_line,
+                       use_images, data_dir)
+        d.text((left, A4_H - 70), "改状态：在 App 错题本里按编号搜索 → 改成「已解决」／「待查」",
+               font=fonts["tiny"], fill=(150, 150, 150))
+        pages.append(img)
+
+    for item in items:
+        e = item.get("err") or {}
+        h = SIZE_UNITS.get(item.get("size"), 1)
+        if h < 1:
+            h = 1
+        if h > CUSTOM_ROWS:
+            h = CUSTOM_ROWS
+        if cur_units + h > CUSTOM_ROWS:
+            flush(len(pages), 0)
+            page_items = []
+            cur_units = 0
+        y = top + cur_units * (unit_h + gap)
+        _no = e.get("no")
+        no = int(_no) if str(_no or "").isdigit() else seq_no
+        seq_no += 1
+        page_items.append((y, h, e, no))
+        cur_units += h
+
+    if page_items:
+        flush(len(pages), 0)
+
+    # 补上正确的总页数（flush 时还不知道，回填一下页码文字）
+    total = len(pages) or 1
+    final = []
+    for pi, img in enumerate(pages):
+        d2 = ImageDraw.Draw(img)
+        f_meta = _font(30)
+        # 覆盖右上角页码文字区域
+        d2.rectangle([A4_W - MARGIN - 480, 66, A4_W - MARGIN, 120], fill=(255, 255, 255))
+        first, last = page_ranges[pi] if pi < len(page_ranges) else (0, 0)
+        d2.text((A4_W - MARGIN, 84), f"第 {pi + 1}/{total} 页 · 编号 {first:03d}–{last:03d}",
+                font=f_meta, fill=(110, 110, 110), anchor="ra")
+        final.append(img)
+    return final
 
 
 def _render_remind_pages(errors, title="池鱼错题卡", start_no=1, per_page=8,
