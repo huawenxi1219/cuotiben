@@ -8919,9 +8919,8 @@ def main(page: ft.Page):
                 all_cards = [
                     ("📋", "错题本", "#24283B"),
                     ("📝", "笔记本", "#223A22"),
-                    ("🧠", "思维导图", "#1F2A44"),
                 ]
-                cards_config = all_cards[:3]
+                cards_config = all_cards[:2]
                 # 手机端纵向排布，三张卡平分高度，避免底部大片留白
                 grid = ft.Column(spacing=14, expand=True,
                                   horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
@@ -9113,7 +9112,7 @@ def main(page: ft.Page):
                 _busy = {"v": False}
                 _custom = ft.Switch(label="自定义排版（选哪些题、每道大小、排序）", value=False)
                 _custom_list = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO)
-                _custom_box = ft.Container(content=_custom_list, visible=False,
+                _custom_box = ft.Container(content=_custom_list, visible=False, height=240,
                                            border=ft.border.all(1, "#2B3048"),
                                            border_radius=10, padding=8)
                 st["cfg"] = {}       # event_id -> {"on": bool, "size": "small|mid|big"}
@@ -9517,8 +9516,8 @@ def main(page: ft.Page):
                                               file_type=ft.FilePickerFileType.CUSTOM,
                                               allowed_extensions=["png"])),
                     ], spacing=8, wrap=True),
-                    ft.Container(content=_prev, expand=True, bgcolor="#FFFFFF", border_radius=8),
-                ], spacing=10, expand=True)
+                    ft.Container(content=_prev, height=440, bgcolor="#FFFFFF", border_radius=8),
+                ], spacing=10, expand=True, scroll=ft.ScrollMode.AUTO)
 
             def build_knowledge_page(subject):
                 """知识点 → 笔记全文 / 错题。追求好用、精准、信息完整，不做花哨动效。"""
@@ -10992,13 +10991,7 @@ def main(page: ft.Page):
                                       allowed_extensions=["md"]))),
                 _row_btn(ft.ElevatedButton("🏷️ 批量重打标签", on_click=lambda e: batch_retag(e),
                                   icon=ft.Icons.LABEL)),
-                _row_btn(ft.ElevatedButton("📚 导入化学知识图", icon=ft.Icons.UPLOAD_FILE,
-                                  on_click=lambda e: _use_picker(page, on_chem_tree_import).pick_files(
-                                      file_type=ft.FilePickerFileType.CUSTOM,
-                                      allowed_extensions=["json"]))),
                 retag_status,
-                _row_btn(ft.ElevatedButton("⚙️ 单词本设置", on_click=lambda e: show_vocab_settings_dialog(e),
-                                  icon=ft.Icons.SETTINGS)),
                 mine_msg,
                 ], spacing=10), radius=R_CARD),
                 ft.Divider(),
