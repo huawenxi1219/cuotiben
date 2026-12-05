@@ -9210,7 +9210,14 @@ def main(page: ft.Page):
                                            on_click=_mk_move(i, -1), width=32)
                         dn = ft.IconButton(ft.Icons.ARROW_DOWNWARD, icon_size=16,
                                            on_click=_mk_move(i, 1), width=32)
-                        rows.append(ft.Row([cb, lab, minus, htxt, plus, up, dn], spacing=3,
+                        printed = bool(e.get("printed"))
+                        pbtn = ft.IconButton(
+                            icon=ft.Icons.TASK_ALT if printed else ft.Icons.RADIO_BUTTON_UNCHECKED,
+                            icon_color="#9ECE6A" if printed else "#565F82",
+                            icon_size=18, width=30,
+                            tooltip="已打印（点按切换）" if printed else "未打印（点按切换）",
+                            on_click=lambda ev, _eid=eid: _toggle_printed(_eid))
+                        rows.append(ft.Row([cb, lab, minus, htxt, plus, up, dn, pbtn], spacing=2,
                                            vertical_alignment=ft.CrossAxisAlignment.CENTER))
                     _custom_list.controls = rows if rows else [ft.Text("当前范围内没有错题", color=C_TEXT2)]
                     page.update()
@@ -9377,6 +9384,81 @@ def main(page: ft.Page):
 
                 _custom.on_change = _on_custom
 
+                def _estimate_units(e, mode):
+                    q = _err_title(e)
+                    qlen = len(q)
+                    extra = (len(str(e.get("mistake") or "")) + len(str(e.get("answer") or ""))
+                             + len(str(e.get("idea") or "")))
+                    media = e.get("question_media") or e.get("original_media") or []
+                    has_img = bool(media)
+                    if mode == "answer" or extra > 30:
+                        if has_img or extra > 110 or qlen > 130:
+                            return 3
+                        if extra > 30 or qlen > 55:
+                            return 2
+                        return 1
+                    if has_img:
+                        return 3
+                    if qlen > 95:
+                        return 2
+                    return 1
+
+                def _auto_layout(e=None):
+                    _mode = "question" if (_md.value == "both") else (_md.value or "question")
+                    if _mode == "remind":
+                        show_toast("提醒卡固定 8 道/页，不用排版，直接导出即可", "orange")
+                        return
+                    errs = [x for x in load_jsonl(ERRORS_FILE) if not x.get("printed")]
+                    if not errs:
+                        show_toast("没有未打印的错题", "orange")
+                        return
+                    errs = sorted(errs, key=lambda x: x.get("timestamp") or 0, reverse=True)
+                    items = [{"err": x, "units": _estimate_units(x, _mode)} for x in errs]
+                    cap = 6
+                    pages, cur, cur_units = [], [], 0
+                    for it in items:
+                        u = it["units"]
+                        if cur_units + u > cap:
+                            pages.append(cur)
+                            cur, cur_units = [], 0
+                        cur.append(it)
+                        cur_units += u
+                    if cur_units == cap:
+                        pages.append(cur)
+                    kept_ids = set()
+                    for pg in pages:
+                        for it in pg:
+                            kept_ids.add(str(it["err"].get("event_id") or ""))
+                    st["order"] = [str(x.get("event_id") or "") for x in errs]
+                    for x in errs:
+                        eid = str(x.get("event_id") or "")
+                        c = _cfg_get(eid)
+                        c["on"] = eid in kept_ids
+                        c["h"] = _estimate_units(x, _mode)
+                    _custom.value = True
+                    _custom_box.visible = True
+                    _rebuild_custom_list()
+                    _regen()
+                    dropped = len(errs) - len(kept_ids)
+                    msg = f"已排版 {len(kept_ids)} 道（满 {len(pages)} 页）"
+                    if dropped:
+                        msg += f"，不足一页的 {dropped} 道留到下批"
+                    show_toast(msg, "green")
+
+                def _toggle_printed(eid):
+                    data = load_jsonl(ERRORS_FILE)
+                    for it in data:
+                        if str(it.get("event_id") or "") == eid:
+                            it["printed"] = not bool(it.get("printed"))
+                            if it["printed"]:
+                                it["printed_at"] = time.strftime("%Y-%m-%d %H:%M")
+                            else:
+                                it.pop("printed_at", None)
+                            break
+                    save_jsonl(ERRORS_FILE, data)
+                    _rebuild_custom_list()
+                    _regen()
+
                 def _do_lookup(e=None):
                     q = (_lookup.value or "").strip()
                     if not q.isdigit():
@@ -9409,7 +9491,10 @@ def main(page: ft.Page):
                     ft.Row([_bind, _ink, _img,
                             ft.TextButton("↺ 全部标为未打印", on_click=_reset_printed)],
                            spacing=10, wrap=True),
-                    _custom,
+                    ft.Row([_custom,
+                            ft.ElevatedButton("⚡ 一键排版", icon=ft.Icons.AUTO_AWESOME,
+                                              on_click=_auto_layout)],
+                           spacing=10, wrap=True),
                     _custom_box,
                     ft.Row([_lookup, _lookup_txt], spacing=10, wrap=True),
                     _info,
