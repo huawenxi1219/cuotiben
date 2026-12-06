@@ -192,12 +192,12 @@ def _page_header(d, left, title, extra, pi, total_pages, first_no, last_no, bind
 
 
 def _page_footer(d, left, pi, total, font):
-    """最底部页码（居中），并保留左侧的按编号搜索提示。"""
-    d.text((A4_W // 2, A4_H - 46), f"— {pi + 1} / {total} —",
-           font=font, fill=(120, 120, 120), anchor="mm")
-    d.text((left, A4_H - 70),
-           "改状态：在 App 错题本里按编号搜索 → 改成「已解决」／「待查」",
+    """底部一行：左边按编号搜索提示，右边页码（互不重叠）。"""
+    y = A4_H - 60
+    d.text((left, y), "改状态：在 App 里按编号搜索 → 改「已解决/待查」",
            font=font, fill=(150, 150, 150))
+    d.text((A4_W - MARGIN, y), f"第 {pi + 1} / {total} 页",
+           font=font, fill=(110, 110, 110), anchor="ra")
 
 
 def render_error_pages(errors, per_page=6, blank=False, mode="question",
