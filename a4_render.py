@@ -325,6 +325,59 @@ def render_error_pages(errors, per_page=6, blank=False, mode="question",
     return out
 
 
+def render_grid_pages(errors, per_page=6, blank=False, mode="question",
+                      title="池鱼错题卡", start_no=1, bind_left_mm=0, ink_saver=True,
+                      use_images=False, data_dir=None):
+    """每页固定 N 题的网格排版（1/2/3/4/6 题），一道题一个卡片。"""
+    if mode == "remind":
+        return _render_remind_pages(errors, title=title, start_no=start_no,
+                                    bind_left_mm=bind_left_mm, ink_saver=ink_saver,
+                                    use_images=use_images, data_dir=data_dir)
+
+    try:
+        per_page = int(per_page)
+    except BaseException:
+        per_page = 6
+    if per_page not in LAYOUT:
+        per_page = 6
+    cols, rows = LAYOUT[per_page]
+    fonts = _fonts_for()
+    left = MARGIN + int(bind_left_mm * MM)
+    ink_line = (170, 170, 170) if ink_saver else (150, 150, 150)
+    ink_text = (0, 0, 0) if ink_saver else (20, 20, 20)
+
+    items = list(errors) or [{"original": "（还没有错题）"}]
+    total_pages = (len(items) + per_page - 1) // per_page
+    pages = []
+    extra = {"answer": "答案版", "question": "题目版"}.get(mode, "")
+
+    top = 180
+    usable_h = A4_H - top - MARGIN - 50
+    gap = 30
+    cw = (A4_W - left - MARGIN - (cols - 1) * gap) // cols
+    chh = (usable_h - (rows - 1) * gap) // rows
+
+    for pi in range(total_pages):
+        chunk = items[pi * per_page:(pi + 1) * per_page]
+        img = Image.new("RGB", (A4_W, A4_H), (255, 255, 255))
+        d = ImageDraw.Draw(img)
+        first_no = start_no + pi * per_page
+        last_no = first_no + len(chunk) - 1
+        _page_header(d, left, title, extra, pi, total_pages, first_no, last_no,
+                     bind_left_mm, ink_text, ink_line)
+        for i, e in enumerate(chunk):
+            r, c = divmod(i, cols)
+            x = left + c * (cw + gap)
+            y = top + r * (chh + gap)
+            _no = e.get("no")
+            no = int(_no) if str(_no or "").isdigit() else (first_no + i)
+            _draw_card(d, img, e, x, y, cw, chh, mode, no, fonts, ink_text, ink_line,
+                       use_images, data_dir)
+        _page_footer(d, left, pi, total_pages, fonts["tiny"])
+        pages.append(img)
+    return pages
+
+
 def render_custom_pages(items, mode="question", title="池鱼错题卡", start_no=1,
                         bind_left_mm=0, ink_saver=True, use_images=False, data_dir=None):
     """自定义排版：items = [{"err": {...}, "size": "small|mid|big"}, ...]
@@ -493,12 +546,18 @@ def _render_remind_pages(errors, title="池鱼错题卡", start_no=1, per_page=8
     return pages
 
 
-def pages_to_pdf(images, quality=82):
+def pages_to_pdf(images, quality=82, progress_cb=None):
     jpegs = []
-    for im in images:
+    _n = len(images)
+    for _i, im in enumerate(images):
         buf = io.BytesIO()
         im.convert("RGB").save(buf, format="JPEG", quality=quality)
         jpegs.append(buf.getvalue())
+        if progress_cb:
+            try:
+                progress_cb(_i + 1, _n)
+            except BaseException:
+                pass
 
     n = len(jpegs)
     objs = {}

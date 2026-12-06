@@ -7,9 +7,12 @@ except BaseException:
 try:
     from a4_render import (render_error_pages as _render_error_pages,
                             render_custom_pages as _render_custom_pages,
+                            render_grid_pages as _render_grid_pages,
                             pages_to_pdf as _pages_to_pdf)
 except BaseException:
     _render_error_pages = None
+    _render_custom_pages = None
+    _render_grid_pages = None
     _pages_to_pdf = None
 try:
     from rtf_export import errors_to_rtf as _errors_to_rtf
@@ -9079,6 +9082,8 @@ def main(page: ft.Page):
                                      content=ft.Text("正在排版…", color="#666"))
                 _pp = ft.Dropdown(label="每页题数", width=150, dense=True,
                                   options=[ft.dropdown.Option("1", "1 题"),
+                                           ft.dropdown.Option("2", "2 题"),
+                                           ft.dropdown.Option("3", "3 题"),
                                            ft.dropdown.Option("4", "4 题"),
                                            ft.dropdown.Option("6", "6 题")],
                                   value="6")
@@ -9115,7 +9120,8 @@ def main(page: ft.Page):
                 _custom_box = ft.Container(content=_custom_list, visible=False, height=240,
                                            border=ft.border.all(1, "#2B3048"),
                                            border_radius=10, padding=8)
-                st["cfg"] = {}       # event_id -> {"on": bool, "size": "small|mid|big"}
+                st["cfg"] = {}       # event_id -> {"on": bool, "h": 1..6}
+                st["drag"] = {}      # 拖动累加器
                 st["order"] = []     # 当前显示顺序（event_id 列表）
 
                 def _collect():
@@ -9200,11 +9206,26 @@ def main(page: ft.Page):
                                     _regen()
                             return f
 
+                        def _mk_drag(_eid, _htxt):
+                            def f(ev):
+                                acc = st["drag"].get(_eid, 0) + (getattr(ev, "delta_y", 0) or 0)
+                                if abs(acc) >= 16:
+                                    c2 = _cfg_get(_eid)
+                                    c2["h"] = max(1, min(6, int(c2.get("h", 2)) + (1 if acc > 0 else -1)))
+                                    _htxt.value = str(c2["h"])
+                                    st["drag"][_eid] = 0
+                                    _regen()
+                                else:
+                                    st["drag"][_eid] = acc
+                            return f
+
                         cb.on_change = _mk_cb(cb, eid)
-                        minus = ft.IconButton(ft.Icons.REMOVE, icon_size=16,
-                                              on_click=_mk_h(eid, -1), width=30)
-                        plus = ft.IconButton(ft.Icons.ADD, icon_size=16,
-                                             on_click=_mk_h(eid, 1), width=30)
+                        drag = ft.GestureDetector(
+                            content=ft.Container(
+                                content=ft.Text("⇕ 拖", size=11, color="#7AA2F7"),
+                                bgcolor="#1B2030", border_radius=6, height=24, width=44,
+                                alignment=ft.alignment.center),
+                            on_pan_update=_mk_drag(eid, htxt))
                         up = ft.IconButton(ft.Icons.ARROW_UPWARD, icon_size=16,
                                            on_click=_mk_move(i, -1), width=32)
                         dn = ft.IconButton(ft.Icons.ARROW_DOWNWARD, icon_size=16,
@@ -9216,7 +9237,7 @@ def main(page: ft.Page):
                             icon_size=18, width=30,
                             tooltip="已打印（点按切换）" if printed else "未打印（点按切换）",
                             on_click=lambda ev, _eid=eid: _toggle_printed(_eid))
-                        rows.append(ft.Row([cb, lab, minus, htxt, plus, up, dn, pbtn], spacing=2,
+                        rows.append(ft.Row([cb, lab, htxt, drag, up, dn, pbtn], spacing=2,
                                            vertical_alignment=ft.CrossAxisAlignment.CENTER))
                     _custom_list.controls = rows if rows else [ft.Text("当前范围内没有错题", color=C_TEXT2)]
                     page.update()
@@ -9249,12 +9270,12 @@ def main(page: ft.Page):
                         _show()
                         return
                     _bm = int(_bind.value or 0)
-                    st["pages"] = _render_error_pages(errs, per_page=int(_pp.value or 6),
-                                                      blank=bool(_bk.value), mode=_mode,
-                                                      bind_left_mm=_bm,
-                                                      ink_saver=bool(_ink.value),
-                                                      use_images=bool(_img.value),
-                                                      data_dir=DATA_DIR)
+                    st["pages"] = _render_grid_pages(errs, per_page=int(_pp.value or 6),
+                                                     blank=bool(_bk.value), mode=_mode,
+                                                     bind_left_mm=_bm,
+                                                     ink_saver=bool(_ink.value),
+                                                     use_images=bool(_img.value),
+                                                     data_dir=DATA_DIR)
                     if not keep_idx:
                         st["idx"] = 0
                     st["idx"] = max(0, min(st["idx"], len(st["pages"]) - 1))
@@ -9278,7 +9299,11 @@ def main(page: ft.Page):
                     if _busy["v"]:
                         return
                     _busy["v"] = True
-                    _prev.content = ft.Text("正在排版…", color="#666")
+                    try:
+                        _n = len(_custom_items()) if bool(_custom.value) else len(_collect())
+                    except BaseException:
+                        _n = 0
+                    _prev.content = ft.Text(f"正在排版…（共 {_n} 道题）", color="#666")
                     page.update()
 
                     def _job():
@@ -9366,7 +9391,17 @@ def main(page: ft.Page):
                                                         blank=False, mode="answer",
                                                         bind_left_mm=int(_bind.value or 0),
                                                         ink_saver=bool(_ink.value))
-                        _data = _pages_to_pdf(_all)
+                        _prev.content = ft.Text(f"正在生成 PDF…（共 {len(_all)} 页）", color="#666")
+                        page.update()
+
+                        def _pcb(i, n):
+                            try:
+                                _prev.content = ft.Text(f"正在生成 PDF：{i} / {n} 页", color="#666")
+                                page.update()
+                            except BaseException:
+                                pass
+
+                        _data = _pages_to_pdf(_all, progress_cb=_pcb)
                         p, _fb = _write_export(e.path, "pdf", _data, "池鱼错题卡")
                         _mark_printed(st.get("errs") or [])
                         show_toast((f"✅ 已导出 PDF：{os.path.basename(p)}" if not _fb else f"⚠️ 已存到App目录：{p}"), "green" if not _fb else "orange")
