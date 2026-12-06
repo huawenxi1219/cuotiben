@@ -203,50 +203,126 @@ def _page_footer(d, left, pi, total, font):
 def render_error_pages(errors, per_page=6, blank=False, mode="question",
                        title="池鱼错题卡", start_no=1, bind_left_mm=0, ink_saver=True,
                        use_images=False, data_dir=None):
+    """单列竖排：一道题接一道题，和 App 里错题本一样。自动分页。"""
     if mode == "remind":
         return _render_remind_pages(errors, title=title, start_no=start_no,
                                     bind_left_mm=bind_left_mm, ink_saver=ink_saver,
                                     use_images=use_images, data_dir=data_dir)
 
-    per_page = per_page if per_page in LAYOUT else 6
-    cols, rows = LAYOUT[per_page]
     fonts = _fonts_for()
     left = MARGIN + int(bind_left_mm * MM)
-    ink_line = (170, 170, 170) if ink_saver else (150, 150, 150)
+    right = A4_W - MARGIN
+    cw = right - left
     ink_text = (0, 0, 0) if ink_saver else (20, 20, 20)
-
-    items = list(errors) or [{"original": "（还没有错题）"}]
-    total_pages = (len(items) + per_page - 1) // per_page
-    pages = []
+    ink_line = (170, 170, 170)
     extra = {"answer": "答案版", "question": "题目版"}.get(mode, "")
 
-    for pi in range(total_pages):
-        chunk = items[pi * per_page:(pi + 1) * per_page]
+    items = list(errors) or [{"original": "（还没有错题）"}]
+    top = 180
+    bottom = A4_H - MARGIN - 70
+
+    _tmp = Image.new("RGB", (10, 10))
+    _md = ImageDraw.Draw(_tmp)
+
+    def _lines(text, font, max_w, max_lines=None):
+        return _wrap(_md, text, font, max_w - 60, max_lines)
+
+    def _block_h(e):
+        h = 60
+        tl = _lines(_err_title(e), fonts["q"], cw, 20)
+        h += len(tl) * 56 + 12
+        if mode in ("remind", "answer"):
+            pairs = [("错因", e.get("mistake") or "")]
+            if mode in ("remind", "answer"):
+                pairs.append(("我的理解", e.get("idea") or ""))
+            if mode == "answer":
+                pairs.append(("答案", e.get("answer") or ""))
+            for _lab, val in pairs:
+                if not str(val).strip():
+                    continue
+                h += 40 + len(_lines(val, fonts["small"], cw, 20)) * 46 + 6
+        if mode == "question":
+            h += 360 if blank else 40
+        h += 60
+        return h
+
+    # 分页
+    pages = []
+    cur = []
+    used = 0
+    for i, e in enumerate(items):
+        _no = e.get("no")
+        no = int(_no) if str(_no or "").isdigit() else (start_no + i)
+        bh = _block_h(e)
+        if used + bh > (bottom - top) and cur:
+            pages.append(cur)
+            cur = []
+            used = 0
+        cur.append((e, no, bh))
+        used += bh
+    if cur:
+        pages.append(cur)
+
+    out = []
+    total = len(pages)
+    for pi, chunk in enumerate(pages):
         img = Image.new("RGB", (A4_W, A4_H), (255, 255, 255))
         d = ImageDraw.Draw(img)
-        first_no = start_no + pi * per_page
-        last_no = first_no + len(chunk) - 1
-        _page_header(d, left, title, extra, pi, total_pages, first_no, last_no,
+        first_no = chunk[0][1]
+        last_no = chunk[-1][1]
+        _page_header(d, left, title, extra, pi, total, first_no, last_no,
                      bind_left_mm, ink_text, ink_line)
 
-        top = 180
-        usable_h = A4_H - top - MARGIN - 50
-        gap = 30
-        cw = (A4_W - left - MARGIN - (cols - 1) * gap) // cols
-        chh = (usable_h - (rows - 1) * gap) // rows
+        cy = top
+        for e, no, _bh in chunk:
+            # 编号 + 状态
+            d.text((left, cy), f"{no:03d}", font=fonts["no"], fill=(150, 40, 40))
+            meta = " ".join(str(v) for v in [e.get("subject") or "",
+                                             e.get("status") or ""] if v)
+            if meta:
+                d.text((right, cy + 8), meta, font=fonts["tiny"], fill=(130, 130, 130), anchor="ra")
+            cy += 60
 
-        for i, e in enumerate(chunk):
-            r, c = divmod(i, cols)
-            x = left + c * (cw + gap)
-            y = top + r * (chh + gap)
-            _no = e.get("no")
-            no = int(_no) if str(_no or "").isdigit() else (first_no + i)
-            _draw_card(d, img, e, x, y, cw, chh, mode, no, fonts, ink_text, ink_line,
-                       use_images, data_dir)
+            # 题干
+            for line in _lines(_err_title(e), fonts["q"], cw, 20):
+                d.text((left, cy), line, font=fonts["q"], fill=ink_text)
+                cy += 56
+            cy += 12
 
-        _page_footer(d, left, pi, total_pages, fonts["tiny"])
-        pages.append(img)
-    return pages
+            if mode in ("remind", "answer"):
+                pairs = [("错因", e.get("mistake") or "")]
+                pairs.append(("我的理解", e.get("idea") or ""))
+                if mode == "answer":
+                    pairs.append(("答案", e.get("answer") or ""))
+                for lab, val in pairs:
+                    if not str(val).strip():
+                        continue
+                    d.text((left, cy), f"【{lab}】", font=fonts["tiny"], fill=(90, 90, 90))
+                    cy += 40
+                    for line in _lines(val, fonts["small"], cw, 20):
+                        d.text((left + 10, cy), line, font=fonts["small"], fill=ink_text)
+                        cy += 46
+                    cy += 6
+
+            if mode == "question":
+                if blank:
+                    box = [left, cy, right, cy + 360]
+                    d.rounded_rectangle(box, radius=8, outline=(215, 215, 215), width=2)
+                    if use_images:
+                        _paste_bw(img, d, e, left + 6, cy + 6, cw - 12, 348, data_dir)
+                    cy += 360 + 12
+                elif use_images:
+                    _paste_bw(img, d, e, left, cy, cw, 300, data_dir)
+                    cy += 300 + 12
+
+            # 分隔线
+            cy += 8
+            d.line([(left, cy), (right, cy)], fill=(225, 225, 225), width=2)
+            cy += 34
+
+        _page_footer(d, left, pi, total, fonts["tiny"])
+        out.append(img)
+    return out
 
 
 def render_custom_pages(items, mode="question", title="池鱼错题卡", start_no=1,
@@ -336,7 +412,7 @@ def render_custom_pages(items, mode="question", title="池鱼错题卡", start_n
 
 
 def _render_remind_pages(errors, title="池鱼错题卡", start_no=1, per_page=8,
-                         bind_left_mm=0, ink_saver=True):
+                         bind_left_mm=0, ink_saver=True, use_images=False, data_dir=None):
     f_title = _font(50, True)
     f_meta = _font(30)
     f_no = _font(34, True)
