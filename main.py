@@ -9377,9 +9377,15 @@ def main(page: ft.Page):
                     if not getattr(e, "path", ""):
                         return
                     try:
+                        _m = st.get("mode") or "remind"
+                        if _m == "both":
+                            _m = "question"
                         data = _errors_to_rtf(st.get("errs") or _collect(),
                                               with_answer=(st.get("mode") == "answer"),
-                                              bind_left_mm=int(_bind.value or 0))
+                                              bind_left_mm=int(_bind.value or 0),
+                                              mode=_m,
+                                              blank_lines=(8 if _m == "question" else 0),
+                                              subtitle=(_subj.value or "") + " · 共 %d 道" % len(st.get("errs") or _collect()))
                         p3, _fb = _write_export(e.path, "rtf", data, "错题卡")
                         _mark_printed(st.get("errs") or _collect())
                         show_toast((f"✅ 已导出 Word：{os.path.basename(p3)}" if not _fb else f"⚠️ 已存到App目录：{p3}"), "green" if not _fb else "orange")
@@ -9529,16 +9535,17 @@ def main(page: ft.Page):
                     ft.Row([
                         ft.IconButton(ft.Icons.CHEVRON_LEFT, on_click=lambda e: _nav(-1)),
                         ft.IconButton(ft.Icons.CHEVRON_RIGHT, on_click=lambda e: _nav(1)),
+                        ft.ElevatedButton("📝 导出 Word（推荐）", icon=ft.Icons.DESCRIPTION,
+                                          bgcolor="#9ECE6A", color="#0B0D14",
+                                          on_click=lambda e: _use_picker(page, _save_rtf).save_file(
+                                              dialog_title="保存 Word 文件", file_name="错题卡.rtf",
+                                              file_type=ft.FilePickerFileType.CUSTOM,
+                                              allowed_extensions=["rtf"])),
                         ft.ElevatedButton("📄 导出 PDF", icon=ft.Icons.PICTURE_AS_PDF,
                                           on_click=lambda e: _use_picker(page, _save_pdf).save_file(
                                               dialog_title="保存错题卡", file_name="池鱼错题卡.pdf",
                                               file_type=ft.FilePickerFileType.CUSTOM,
                                               allowed_extensions=["pdf"])),
-                        ft.ElevatedButton("📝 导出 Word", icon=ft.Icons.DESCRIPTION,
-                                          on_click=lambda e: _use_picker(page, _save_rtf).save_file(
-                                              dialog_title="保存 Word 文件", file_name="错题卡.rtf",
-                                              file_type=ft.FilePickerFileType.CUSTOM,
-                                              allowed_extensions=["rtf"])),
                         ft.ElevatedButton("🖼 导出本页 PNG", icon=ft.Icons.IMAGE,
                                           on_click=lambda e: _use_picker(page, _save_png).save_file(
                                               dialog_title="保存图片", file_name="错题卡.png",
