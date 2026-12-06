@@ -9325,11 +9325,40 @@ def main(page: ft.Page):
                     except BaseException as ex:
                         show_toast(f"操作失败：{str(ex)[:40]}", "red")
 
+                def _write_export(raw_path, ext, data, default_name):
+                    """把 bytes 写到用户选的位置；自动建父目录，失败兜底到 APP 数据目录。
+                    返回实际写入的路径；全部失败抛异常。"""
+                    raw = str(raw_path or "").strip()
+                    if not raw:
+                        raw = os.path.join(DATA_DIR, default_name + "." + ext)
+                    # 用户选的是目录 → 补文件名
+                    if os.path.isdir(raw):
+                        raw = os.path.join(raw, default_name + "." + ext)
+                    # 补扩展名
+                    if not raw.lower().endswith("." + ext):
+                        raw = raw + "." + ext
+                    d = os.path.dirname(raw)
+                    if d:
+                        try:
+                            os.makedirs(d, exist_ok=True)
+                        except BaseException:
+                            pass
+                    try:
+                        with open(raw, "wb") as f:
+                            f.write(data)
+                        return raw, False
+                    except BaseException as _ex1:
+                        # 兜底：写到 APP 数据目录（一定可写），至少不丢数据
+                        fb = os.path.join(DATA_DIR, default_name + "." + ext)
+                        with open(fb, "wb") as f:
+                            f.write(data)
+                        _diag_log(_ex1, "write_export_fallback")
+                        return fb, True
+
                 def _save_pdf(e):
                     if not getattr(e, "path", ""):
                         return
                     try:
-                        p = e.path if str(e.path).lower().endswith(".pdf") else str(e.path) + ".pdf"
                         _all = list(st["pages"])
                         if st.get("mode") == "both":
                             _all += _render_error_pages(st.get("errs") or [],
@@ -9337,25 +9366,23 @@ def main(page: ft.Page):
                                                         blank=False, mode="answer",
                                                         bind_left_mm=int(_bind.value or 0),
                                                         ink_saver=bool(_ink.value))
-                        with open(p, "wb") as f:
-                            f.write(_pages_to_pdf(_all))
+                        _data = _pages_to_pdf(_all)
+                        p, _fb = _write_export(e.path, "pdf", _data, "池鱼错题卡")
                         _mark_printed(st.get("errs") or [])
-                        show_toast(f"✅ 已导出 PDF：{os.path.basename(p)}（已标记打印）", "green")
+                        show_toast((f"✅ 已导出 PDF：{os.path.basename(p)}" if not _fb else f"⚠️ 已存到App目录：{p}"), "green" if not _fb else "orange")
                     except Exception as ex:
-                        show_toast(f"导出失败：{str(ex)[:50]}", "red")
+                        show_toast(f"导出失败：{type(ex).__name__} {str(ex)[:60]}", "red")
 
                 def _save_rtf(e):
                     if not getattr(e, "path", ""):
                         return
                     try:
-                        p3 = e.path if str(e.path).lower().endswith(".rtf") else str(e.path) + ".rtf"
                         data = _errors_to_rtf(st.get("errs") or _collect(),
                                               with_answer=(st.get("mode") == "answer"),
                                               bind_left_mm=int(_bind.value or 0))
-                        with open(p3, "wb") as f:
-                            f.write(data)
+                        p3, _fb = _write_export(e.path, "rtf", data, "错题卡")
                         _mark_printed(st.get("errs") or _collect())
-                        show_toast("✅ 已导出 Word（已标记打印）", "green")
+                        show_toast((f"✅ 已导出 Word：{os.path.basename(p3)}" if not _fb else f"⚠️ 已存到App目录：{p3}"), "green" if not _fb else "orange")
                     except Exception as ex:
                         show_toast(f"导出失败：{type(ex).__name__} {str(ex)[:60]}", "red")
 
@@ -9363,11 +9390,13 @@ def main(page: ft.Page):
                     if not getattr(e, "path", "") or not st["pages"]:
                         return
                     try:
-                        p = e.path if str(e.path).lower().endswith(".png") else str(e.path) + ".png"
-                        st["pages"][st["idx"]].save(p)
-                        show_toast(f"✅ 已导出第 {st['idx'] + 1} 页", "green")
+                        import io as _io
+                        _buf = _io.BytesIO()
+                        st["pages"][st["idx"]].save(_buf, format="PNG")
+                        p, _fb = _write_export(e.path, "png", _buf.getvalue(), "错题卡_第%d页" % (st["idx"] + 1))
+                        show_toast(f"✅ 已导出第 {st['idx'] + 1} 页：{os.path.basename(p)}", "green")
                     except Exception as ex:
-                        show_toast(f"导出失败：{str(ex)[:50]}", "red")
+                        show_toast(f"导出失败：{type(ex).__name__} {str(ex)[:60]}", "red")
 
                 for w in (_pp, _dr, _md, _subj, _bind):
                     w.on_change = _regen
