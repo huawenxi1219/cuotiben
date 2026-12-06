@@ -142,11 +142,15 @@ jobs:
             sleep 30
           done
           echo "=== 产物检查 ==="
+          mkdir -p build/apk
           APK=$(find build -name '*.apk' -type f | head -1 || true)
           if [ -z "$APK" ]; then echo "❌ 没有生成任何 APK（ok=$ok）"; exit 1; fi
           echo "✅ 生成: $APK ($(stat -c%s "$APK") bytes)"
-          mkdir -p build/apk
-          cp "$APK" build/apk/
+          # APK 已经直接在 build/apk/ 下时就不用再复制（避免 cp 自己到自己）
+          case "$APK" in
+            build/apk/*) ;;
+            *) cp "$APK" build/apk/ ;;
+          esac
           ls -la build/apk/
 
       - name: 检查 APK 签名指纹（关键！）
