@@ -5,6 +5,10 @@ try:
 except BaseException:
     _render_mindmap = None
 try:
+    import lan_sync
+except BaseException:
+    lan_sync = None
+try:
     from a4_render import (render_error_pages as _render_error_pages,
                             render_custom_pages as _render_custom_pages,
                             render_grid_pages as _render_grid_pages,
@@ -11050,6 +11054,63 @@ def main(page: ft.Page):
             ], spacing=8, wrap=True)
 
 
+            _lan_host_input = ft.TextField(label="电脑 IP（如 192.168.1.5）", width=200, dense=True)
+            _lan_status = ft.Text("未开启（电脑上点一下「开启电脑端服务」）", size=12, color=C_TEXT2)
+
+            def _lan_start(e=None):
+                if lan_sync is None:
+                    _lan_status.value = "❌ 同步模块不可用"
+                    page.update()
+                    return
+                try:
+                    r = lan_sync.start_server(DATA_DIR)
+                    _lan_status.value = ("✅ 服务已开启：电脑 IP = %s，端口 %s\n"
+                                         "手机连同一 Wi-Fi → 填这个 IP → 点「连接电脑同步」"
+                                         % (r["ip"], r["port"]))
+                    _lan_status.color = "#81C784"
+                except Exception as ex:
+                    _lan_status.value = f"❌ 开启失败：{str(ex)[:60]}"
+                    _lan_status.color = "#EF5350"
+                page.update()
+
+            def _lan_stop(e=None):
+                if lan_sync is not None:
+                    try:
+                        lan_sync.stop_server()
+                    except BaseException:
+                        pass
+                _lan_status.value = "已停止"
+                _lan_status.color = C_TEXT2
+                page.update()
+
+            def _lan_sync(e=None):
+                if lan_sync is None:
+                    show_toast("同步模块不可用", "red")
+                    return
+                host = (_lan_host_input.value or "").strip()
+                if not host:
+                    show_toast("先填电脑 IP", "orange")
+                    return
+                _lan_status.value = "⏳ 正在同步…"
+                _lan_status.color = C_TEXT2
+                page.update()
+
+                def _job():
+                    try:
+                        r = lan_sync.sync_both(host, lan_sync.LAN_PORT, DATA_DIR)
+                        _lan_status.value = ("✅ 同步完成：从电脑拉取 +%d 条，本地共 %d 条错题"
+                                             % (r["pulled"]["added"], r["pulled"]["total"]))
+                        _lan_status.color = "#81C784"
+                    except Exception as ex:
+                        _lan_status.value = f"❌ 同步失败：{str(ex)[:70]}"
+                        _lan_status.color = "#EF5350"
+                    try:
+                        page.update()
+                    except BaseException:
+                        pass
+
+                threading.Thread(target=_job, daemon=True).start()
+
             mine_page = ft.Column([
                 ft.Container(height=26),
                 ft.Text("我的", size=28, weight=ft.FontWeight.W_700, color=C_TEXT),
@@ -11132,6 +11193,21 @@ def main(page: ft.Page):
                                       icon=ft.Icons.MERGE_TYPE),
                 ], spacing=10, wrap=True),
                 backup_status,
+                ft.Divider(),
+                ft.Text("🔗 局域网同步（电脑 ↔ 手机）", size=18, weight=ft.FontWeight.BOLD),
+                ft.Text("同一 Wi-Fi 下：电脑点「开启服务」，手机填电脑 IP 点「同步」即可互传错题", size=12, color=C_TEXT2),
+                ft.Row([
+                    ft.ElevatedButton("🖥 开启电脑端服务", icon=ft.Icons.WIFI_TETHERING,
+                                      on_click=lambda e: _lan_start(e)),
+                    ft.ElevatedButton("⏹ 停止服务", icon=ft.Icons.STOP,
+                                      on_click=lambda e: _lan_stop(e)),
+                ], spacing=8, wrap=True),
+                ft.Row([
+                    _lan_host_input,
+                    ft.ElevatedButton("🔄 连接电脑同步", icon=ft.Icons.SYNC,
+                                      on_click=lambda e: _lan_sync(e)),
+                ], spacing=8, wrap=True),
+                _lan_status,
                 ft.Container(height=20),
             ], spacing=20, scroll=ft.ScrollMode.AUTO,
                horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
