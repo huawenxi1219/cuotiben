@@ -4811,7 +4811,7 @@ def main(page: ft.Page):
 5. 最后才是完整解法
 禁止：无视他的思路，直接甩标准答案的解法。
 
-【格式要求】不要使用 LaTeX（不要出现 $、\frac、\sqrt、\times 这类写法）。
+【格式要求】不要使用 LaTeX（不要出现 $、\\frac、\\sqrt、\\times 这类写法）。
 数学式直接用普通字符和 Unicode 符号：² ³ √ ≤ ≥ ≠ ≈ Δ π θ → ⇌ ↑ ↓ ℃。化学式用 H₂SO₄ 这种下标写法。
 
 【讲概念必须按这个结构】
@@ -7274,7 +7274,7 @@ def main(page: ft.Page):
                     "搜索", on_click=lambda e: do_local_search(), icon=ft.Icons.SEARCH,
                     bgcolor="#7AA2F7", color=ft.Colors.WHITE)
                 ai_search_btn = ft.TextButton(
-                    "🤖 AI 深度搜索", on_click=lambda e: perform_search(e))
+                    "🤖 AI搜索", on_click=lambda e: perform_search(e))
                 search_status = ft.Text("", size=13, color=ft.Colors.GREY_500)
                 search_row = ft.Row([search_input, local_search_btn, ai_search_btn], spacing=10)
                 ask_ai_btn = ft.ElevatedButton("🤖 结合我的错题问 AI", icon=ft.Icons.PSYCHOLOGY,
@@ -9031,6 +9031,7 @@ def main(page: ft.Page):
                     ft.Container(content=func_content, expand=True) if func_content
                     else ft.Container(content=ft.Text("暂无内容"), expand=True),
                 ], spacing=10, expand=True,
+                   horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                    animate_opacity=ft.Animation(220, ft.AnimationCurve.EASE_OUT),
                    animate_offset=ft.Animation(240, ft.AnimationCurve.EASE_OUT_BACK))
                 # 苹果风进入动画：上浮淡入
@@ -9099,10 +9100,10 @@ def main(page: ft.Page):
                                   value="unprinted")
                 _bk = ft.Switch(label="演算留白", value=False)
                 _md = ft.Dropdown(label="版本", width=170, dense=True,
-                                  options=[ft.dropdown.Option("remind", "提醒卡（不重做）"),
-                                           ft.dropdown.Option("question", "题目版（重做）"),
-                                           ft.dropdown.Option("answer", "答案版（对答案）"),
-                                           ft.dropdown.Option("both", "两份都导")],
+                                  options=[ft.dropdown.Option("remind", "提醒卡"),
+                                           ft.dropdown.Option("question", "题目版"),
+                                           ft.dropdown.Option("answer", "答案版"),
+                                           ft.dropdown.Option("both", "两份")],
                                   value="remind")
                 _subj = ft.Dropdown(label="学科", width=130, dense=True,
                                     options=[ft.dropdown.Option(x) for x in
@@ -11213,6 +11214,7 @@ def main(page: ft.Page):
                horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
 
             current_page = ft.Container(expand=True,
+                                        padding=ft.Padding(12, 0, 12, 0),
                                         animate_opacity=ft.Animation(260, ft.AnimationCurve.EASE_OUT),
                                         animate_scale=ft.Animation(260, ft.AnimationCurve.EASE_OUT_BACK),
                                         scale=1.0)
@@ -11364,6 +11366,32 @@ def main(page: ft.Page):
                         print("[SMOKE] FAIL", _name)
                         traceback.print_exc()
                 print(f"[SMOKE] 完成 {_ok}/{len(_smoke_steps)}")
+
+            # 开发用截图钩子：DSH_SHOT=home/subject/mine/errorbook/cards/notebook/chat
+            _shot = os.environ.get("DSH_SHOT")
+            if _shot:
+                try:
+                    if _shot == "home":
+                        switch_page(0)
+                    elif _shot == "subject":
+                        switch_page(1)
+                    elif _shot == "mine":
+                        switch_page(2)
+                    elif _shot == "errorbook":
+                        switch_page(1)
+                        open_function_page("数学", "错题本")
+                    elif _shot == "cards":
+                        switch_page(1)
+                        open_function_page("数学", "错题卡排版")
+                    elif _shot == "notebook":
+                        switch_page(1)
+                        open_function_page("数学", "笔记本")
+                    elif _shot == "chat":
+                        open_chat("化学")
+                    page.update()
+                    print("[SHOT] READY", _shot)
+                except Exception as _se:
+                    print("[SHOT] FAIL", _shot, _se)
             _gradient_bg = ft.Stack([
                 # 液态玻璃底色：深蓝黑渐变（iOS 动态壁纸质感）
                 ft.Container(expand=True, gradient=ft.LinearGradient(
@@ -11379,8 +11407,9 @@ def main(page: ft.Page):
             ], expand=True)
             page.add(ft.Stack([
                 _gradient_bg,
-                ft.Stack([current_page, chat_dialog, contact_panel, ball_container], expand=True),
-            ], expand=True))
+                ft.Stack([current_page, chat_dialog, contact_panel, ball_container],
+                         expand=True, fit=ft.StackFit.EXPAND),
+            ], expand=True, fit=ft.StackFit.EXPAND))
             print("步骤7: UI 加载完成")
 
         load_ui()
