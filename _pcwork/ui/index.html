@@ -239,18 +239,24 @@ tr.row:hover td{background:var(--panel2)}
   <!-- 手机同步 -->
   <section class="view" id="view-sync">
     <div class="sync-hero">
-      <h2 style="font-size:18px;margin-bottom:6px">手机 → 电脑 一键同步</h2>
-      <p style="color:var(--muted)">手机和电脑连同一个 Wi-Fi，手机 App 里填下面的地址，点「连接电脑同步」即可。</p>
+      <h2 style="font-size:18px;margin-bottom:6px">手机 ↔ 电脑 自动同步</h2>
+      <p style="color:var(--muted)">同一 Wi-Fi 下<b style="color:var(--green)">完全自动</b>：电脑后台跑服务，手机打开 App 就自动连上，不用填 IP、不用点按钮。</p>
       <div class="sync-big" id="syncAddr">http://—:8766</div>
       <button class="btn" onclick="copyAddr()">📋 复制地址</button>
       <ol class="steps">
-        <li>电脑：保持这个工作台开着（服务已在运行）</li>
-        <li>手机：打开 App →「我的」→「🔗 局域网同步」</li>
-        <li>手机：IP 填 <b id="syncIpText">—</b>（端口 8766），点「连接电脑同步」</li>
-        <li>同步完成：手机错题会出现在左边「错题本」里</li>
+        <li><b>电脑</b>：勾上下面「开机自动启动」（只需设一次，以后开机就在后台跑）</li>
+        <li><b>电脑</b>：这个页面开着或最小化都行</li>
+        <li><b>手机</b>：打开 App 就自动同步了；首次可能弹 Windows 防火墙，点「允许」</li>
+        <li><b>手动同步</b>（可选）：手机「我的」→「🔗 局域网同步」→ IP 留空 → 点「连接电脑同步」</li>
       </ol>
+      <div class="panel" style="margin-top:18px">
+        <div class="switch-row" style="margin:0">
+          <input type="checkbox" id="autostart" onchange="toggleAutostart(this.checked)">
+          <label for="autostart" style="margin:0">开机自动启动（推荐）</label>
+        </div>
+      </div>
       <p style="color:var(--muted);margin-top:14px;font-size:12px">
-        提示：如果手机连不上，Windows 防火墙弹窗要点「允许访问」。
+        下方地址只在手机自动找不到电脑时才需要手动填。
       </p>
     </div>
   </section>
@@ -431,6 +437,25 @@ function exportFile(kind) {
   window.location = url;
 }
 
+async function loadAutostart() {
+  try {
+    const r = await fetch('/api/autostart');
+    const j = await r.json();
+    document.getElementById('autostart').checked = !!j.on;
+  } catch (e) {}
+}
+
+async function toggleAutostart(on) {
+  try {
+    const r = await fetch('/api/autostart', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ on })
+    });
+    const j = await r.json();
+    toast(j.on ? '已开启开机自启' : '已关闭开机自启');
+  } catch (e) { toast('设置失败'); }
+}
+
 function copyAddr() {
   const t = $('syncAddr').textContent;
   navigator.clipboard.writeText(t).then(() => toast('地址已复制'));
@@ -446,6 +471,7 @@ function switchView(name) {
   document.getElementById('viewTitle').textContent = titles[name] || '';
   document.getElementById('viewHint').textContent = hints[name] || '';
   if (name === 'print') refreshPreview();
+  if (name === 'sync') loadAutostart();
   try { location.hash = name; } catch (e) {}
 }
 document.querySelectorAll('.nav-item').forEach(el => {
