@@ -11056,6 +11056,19 @@ def main(page: ft.Page):
 
 
             _lan_host_input = ft.TextField(label="电脑 IP（留空自动查找）", width=200, dense=True)
+            _lan_auto_sw = ft.Switch(label="打开 App 自动和电脑同步（无感）",
+                                     value=bool(load_ai_config().get("auto_sync", True)))
+
+            def _on_lan_auto(e):
+                try:
+                    cfg = load_ai_config()
+                    cfg["auto_sync"] = bool(_lan_auto_sw.value)
+                    save_ai_config(cfg)
+                    show_toast("已开启自动同步" if _lan_auto_sw.value else "已关闭自动同步", "green")
+                except BaseException:
+                    pass
+
+            _lan_auto_sw.on_change = _on_lan_auto
             _lan_status = ft.Text("未开启（电脑上点一下「开启电脑端服务」）", size=12, color=C_TEXT2)
 
             def _lan_start(e=None):
@@ -11221,6 +11234,7 @@ def main(page: ft.Page):
                     ft.ElevatedButton("🔄 连接电脑同步", icon=ft.Icons.SYNC,
                                       on_click=lambda e: _lan_sync(e)),
                 ], spacing=8, wrap=True),
+                _lan_auto_sw,
                 _lan_status,
                 ft.Container(height=20),
             ], spacing=20, scroll=ft.ScrollMode.AUTO,
@@ -11405,6 +11419,29 @@ def main(page: ft.Page):
                     print("[SHOT] READY", _shot)
                 except Exception as _se:
                     print("[SHOT] FAIL", _shot, _se)
+            # 无感同步：打开 App 后后台自动找电脑并同步
+            if not (os.environ.get("DSH_SMOKE") == "1" or os.environ.get("DSH_SHOT")):
+                def _auto_sync_bg():
+                    try:
+                        time.sleep(3.0)
+                        if lan_sync is None:
+                            return
+                        if load_ai_config().get("auto_sync", True) is False:
+                            return
+                        d = lan_sync.discover()
+                        if not d.get("host"):
+                            return
+                        r = lan_sync.sync_both(d["host"], lan_sync.LAN_PORT, DATA_DIR)
+                        n = (r.get("pulled") or {}).get("added", 0)
+                        if n:
+                            show_toast(f"✅ 已和电脑同步 {n} 条错题", "green")
+                    except BaseException as _be:
+                        try:
+                            _diag_log(_be, "auto_sync")
+                        except BaseException:
+                            pass
+                threading.Thread(target=_auto_sync_bg, daemon=True).start()
+
             _gradient_bg = ft.Stack([
                 # 液态玻璃底色：深蓝黑渐变（iOS 动态壁纸质感）
                 ft.Container(expand=True, gradient=ft.LinearGradient(

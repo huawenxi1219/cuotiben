@@ -176,6 +176,36 @@ def _docx(q):
     return data
 
 
+
+# ---------- 开机自启 ----------
+def _startup_dir():
+    return os.path.join(os.environ.get("APPDATA", ""),
+                        r"Microsoft\Windows\Start Menu\Programs\Startup")
+
+
+def _autostart_file():
+    return os.path.join(_startup_dir(), "池鱼错题工作台.vbs")
+
+
+def _autostart_on():
+    return os.path.exists(_autostart_file())
+
+
+def _set_autostart(on):
+    p = _autostart_file()
+    if on:
+        d = _startup_dir()
+        os.makedirs(d, exist_ok=True)
+        bat = os.path.join(HERE, "启动电脑工作台.bat")
+        vbs = ('Set s = CreateObject("WScript.Shell")\r\n'
+               's.Run """" & "%s" & """", 0, False\r\n' % bat)
+        with io.open(p, "w", encoding="utf-8") as f:
+            f.write(vbs)
+    else:
+        if os.path.exists(p):
+            os.remove(p)
+    return _autostart_on()
+
 # ---------- 服务 ----------
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -218,6 +248,8 @@ class H(BaseHTTPRequestHandler):
                     self._send("<h1>缺少 ui/index.html</h1>", "text/html; charset=utf-8", 500)
             elif p == "/api/state":
                 self._json(_payload())
+            elif p == "/api/autostart":
+                self._json({"ok": True, "on": _autostart_on()})
             elif p == "/preview":
                 self._send(_html(q), "text/html; charset=utf-8")
             elif p == "/export/pdf":
@@ -269,6 +301,10 @@ class H(BaseHTTPRequestHandler):
                 rows = [e for e in _errs() if _key(e) != eid]
                 _save_errs(rows)
                 self._json({"ok": True, "total": len(rows)})
+            elif p == "/api/autostart":
+                obj = json.loads(body.decode("utf-8") or "{}")
+                on = _set_autostart(bool(obj.get("on")))
+                self._json({"ok": True, "on": on})
             elif p == "/api/printed":
                 obj = json.loads(body.decode("utf-8") or "{}")
                 eid = obj.get("id")
