@@ -11055,7 +11055,7 @@ def main(page: ft.Page):
             ], spacing=8, wrap=True)
 
 
-            _lan_host_input = ft.TextField(label="电脑 IP（如 192.168.1.5）", width=200, dense=True)
+            _lan_host_input = ft.TextField(label="电脑 IP（留空自动查找）", width=200, dense=True)
             _lan_status = ft.Text("未开启（电脑上点一下「开启电脑端服务」）", size=12, color=C_TEXT2)
 
             def _lan_start(e=None):
@@ -11089,16 +11089,29 @@ def main(page: ft.Page):
                     show_toast("同步模块不可用", "red")
                     return
                 host = (_lan_host_input.value or "").strip()
-                if not host:
-                    show_toast("先填电脑 IP", "orange")
-                    return
                 _lan_status.value = "⏳ 正在同步…"
                 _lan_status.color = C_TEXT2
                 page.update()
 
                 def _job():
                     try:
-                        r = lan_sync.sync_both(host, lan_sync.LAN_PORT, DATA_DIR)
+                        h = host
+                        if not h:
+                            # 没填 IP → 自动在局域网里找电脑
+                            try:
+                                _lan_status.value = "🔍 正在自动查找电脑…"
+                                page.update()
+                            except BaseException:
+                                pass
+                            d = lan_sync.discover()
+                            h = d.get("host")
+                            if not h:
+                                _lan_status.value = "❌ 没找到电脑：确认电脑开着工作台、同一 Wi-Fi"
+                                _lan_status.color = "#EF5350"
+                                page.update()
+                                return
+                            _lan_host_input.value = h
+                        r = lan_sync.sync_both(h, lan_sync.LAN_PORT, DATA_DIR)
                         _lan_status.value = ("✅ 同步完成：从电脑拉取 +%d 条，本地共 %d 条错题"
                                              % (r["pulled"]["added"], r["pulled"]["total"]))
                         _lan_status.color = "#81C784"
@@ -11196,7 +11209,7 @@ def main(page: ft.Page):
                 backup_status,
                 ft.Divider(),
                 ft.Text("🔗 局域网同步（电脑 ↔ 手机）", size=18, weight=ft.FontWeight.BOLD),
-                ft.Text("同一 Wi-Fi 下：电脑点「开启服务」，手机填电脑 IP 点「同步」即可互传错题", size=12, color=C_TEXT2),
+                ft.Text("同一 Wi-Fi 下：电脑开着工作台，手机会自动找到它；找不到再手动填 IP", size=12, color=C_TEXT2),
                 ft.Row([
                     ft.ElevatedButton("🖥 开启电脑端服务", icon=ft.Icons.WIFI_TETHERING,
                                       on_click=lambda e: _lan_start(e)),

@@ -246,3 +246,61 @@ def sync_both(host, port, data_dir, timeout=60):
     r1 = pull(host, port, data_dir, timeout)
     r2 = push(host, port, data_dir, timeout)
     return {"pulled": r1, "pushed": r2}
+
+
+# ---------- 自动发现（无感互联） ----------
+DISCOVER_CACHE = {"host": None, "ts": 0}
+
+
+def discover(port=None, timeout=0.4):
+    """扫本网段找运行着「池鱼Study电脑端」的机器。
+
+    返回 {"host": "192.168.1.5", "info": {...}}；找不到返回 {"host": None}。
+    结果缓存 60 秒，避免每次同步都扫。
+    """
+    import time as _time
+    port = int(port or LAN_PORT)
+    if DISCOVER_CACHE["host"] and (_time.time() - DISCOVER_CACHE["ts"] < 60):
+        return {"host": DISCOVER_CACHE["host"], "info": None, "cached": True}
+    my = lan_ip()
+    if not my or my.startswith("127."):
+        return {"host": None}
+    base = my.rsplit(".", 1)[0]
+    found = {"host": None}
+    lock = threading.Lock()
+
+    def probe(i):
+        host = "%s.%d" % (base, i)
+        s = None
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s.settimeout(timeout)
+            if s.connect_ex((host, port)) == 0:
+                with lock:
+                    if found["host"] is None:
+                        found["host"] = host
+        except BaseException:
+            pass
+        finally:
+            try:
+                if s:
+                    s.close()
+            except BaseException:
+                pass
+
+    # 分批并发扫 1..254
+    for start in range(1, 255, 64):
+        ths = []
+        for i in range(start, min(start + 64, 255)):
+            th = threading.Thread(target=probe, args=(i,), daemon=True)
+            th.start()
+            ths.append(th)
+        for th in ths:
+            th.join(timeout + 0.15)
+        if found["host"]:
+            break
+    if found["host"]:
+        DISCOVER_CACHE["host"] = found["host"]
+        DISCOVER_CACHE["ts"] = _time.time()
+        return {"host": found["host"], "info": None}
+    return {"host": None}

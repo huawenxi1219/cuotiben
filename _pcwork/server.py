@@ -1,0 +1,327 @@
+# -*- coding: utf-8 -*-
+"""池鱼错题 · 电脑端工作台（本地 Web 服务）
+
+一个本地 HTTP 服务，同时干三件事：
+1. 提供电脑专用的 Web UI（不是照抄手机）
+2. 提供局域网同步接口（手机 App 连过来就能传）
+3. 提供排版/导出 PDF/Word
+
+启动：python server.py [--dir DATA_DIR] [--port 8766]
+"""
+import argparse
+import io
+import json
+import mimetypes
+import os
+import socket
+import sys
+import threading
+import time
+import urllib.parse
+import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))
+
+import workbench as wb   # noqa: E402
+
+try:
+    import lan_sync
+except BaseException:
+    lan_sync = None
+
+DATA_DIR = os.path.join(os.path.dirname(HERE), "data")
+UI_FILE = os.path.join(HERE, "ui", "index.html")
+
+
+# ---------- 数据 ----------
+def _errs():
+    rows = []
+    p = os.path.join(DATA_DIR, "errors.jsonl")
+    if not os.path.exists(p):
+        return rows
+    with io.open(p, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rows.append(json.loads(line))
+            except BaseException:
+                pass
+    return rows
+
+
+def _save_errs(rows):
+    p = os.path.join(DATA_DIR, "errors.jsonl")
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = p + ".tmp"
+    with io.open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    os.replace(tmp, p)
+
+
+def _key(e):
+    eid = str(e.get("event_id") or "")
+    if eid:
+        return "eid:" + eid
+    return "sp:%s#%s" % (e.get("subject") or "", e.get("no") or "")
+
+
+def _lan_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except BaseException:
+        return "127.0.0.1"
+
+
+def _title(e):
+    for k in ("original", "question", "title", "q"):
+        v = e.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return "（未填题干）"
+
+
+def _payload():
+    rows = _errs()
+    rows.sort(key=lambda e: e.get("timestamp") or 0)
+    subj_count = {}
+    for e in rows:
+        s = e.get("subject") or "未分类"
+        subj_count[s] = subj_count.get(s, 0) + 1
+    return {
+        "errors": [
+            {
+                "id": _key(e),
+                "no": e.get("no"),
+                "subject": e.get("subject") or "",
+                "title": _title(e),
+                "mistake": e.get("mistake") or "",
+                "idea": e.get("idea") or "",
+                "answer": e.get("answer") or "",
+                "status": e.get("status") or "未解决",
+                "time": e.get("time") or "",
+                "printed": bool(e.get("printed")),
+            }
+            for e in rows
+        ],
+        "subjects": subj_count,
+        "total": len(rows),
+        "lan_ip": _lan_ip(),
+        "data_dir": DATA_DIR,
+    }
+
+
+# ---------- 导出 ----------
+def _opts(q):
+    def g(k, d=""):
+        v = q.get(k, [d])
+        return v[0] if v else d
+    mode = g("mode", "remind")
+    per_page = int(g("per_page", "0") or 0)
+    bind = float(g("bind", "20") or 20)
+    subject = g("subject", "全部")
+    only_unprinted = g("unprinted", "1") == "1"
+    rows = _errs()
+    if subject and subject != "全部":
+        rows = [e for e in rows if (e.get("subject") or "") == subject]
+    if only_unprinted:
+        rows = [e for e in rows if not e.get("printed")]
+    rows.sort(key=lambda e: e.get("timestamp") or 0)
+    return rows, mode, per_page, bind, subject
+
+
+def _html(q):
+    rows, mode, per_page, bind, subject = _opts(q)
+    lay = wb.Layout(bind_mm=bind, mode=mode, per_page=per_page)
+    name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "提醒卡")
+    return wb.build_html(rows, "错题卡", mode, per_page, lay, "%s · %s" % (subject, name))
+
+
+def _pdf(q):
+    rows, mode, per_page, bind, subject = _opts(q)
+    lay = wb.Layout(bind_mm=bind, mode=mode, per_page=per_page)
+    name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "提醒卡")
+    html = wb.build_html(rows, "错题卡", mode, per_page, lay, "%s · %s" % (subject, name))
+    tmp = os.path.join(HERE, "_tmp_%d.pdf" % int(time.time() * 1000))
+    wb.html_to_pdf(html, tmp)
+    with open(tmp, "rb") as f:
+        data = f.read()
+    try:
+        os.remove(tmp)
+    except BaseException:
+        pass
+    return data
+
+
+def _docx(q):
+    rows, mode, per_page, bind, subject = _opts(q)
+    name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "提醒卡")
+    tmp = os.path.join(HERE, "_tmp_%d.docx" % int(time.time() * 1000))
+    wb.export_docx(rows, "%s · %s" % (subject, name), mode, tmp)
+    with open(tmp, "rb") as f:
+        data = f.read()
+    try:
+        os.remove(tmp)
+    except BaseException:
+        pass
+    return data
+
+
+# ---------- 服务 ----------
+class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def _send(self, data, ctype="application/json; charset=utf-8", code=200, extra=None):
+        if isinstance(data, str):
+            data = data.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        try:
+            self.wfile.write(data)
+        except BaseException:
+            pass
+
+    def _json(self, obj, code=200):
+        self._send(json.dumps(obj, ensure_ascii=False), code=code)
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length", 0) or 0)
+        return self.rfile.read(n) if n else b""
+
+    # -------- GET --------
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        q = urllib.parse.parse_qs(u.query)
+        p = u.path
+        try:
+            if p in ("/", "/index.html"):
+                if os.path.exists(UI_FILE):
+                    with open(UI_FILE, "rb") as f:
+                        self._send(f.read(), "text/html; charset=utf-8")
+                else:
+                    self._send("<h1>缺少 ui/index.html</h1>", "text/html; charset=utf-8", 500)
+            elif p == "/api/state":
+                self._json(_payload())
+            elif p == "/preview":
+                self._send(_html(q), "text/html; charset=utf-8")
+            elif p == "/export/pdf":
+                data = _pdf(q)
+                fname = urllib.parse.quote("错题卡.pdf")
+                self._send(data, "application/pdf", 200,
+                           {"Content-Disposition": "attachment; filename*=UTF-8''%s" % fname})
+            elif p == "/export/docx":
+                data = _docx(q)
+                fname = urllib.parse.quote("错题卡.docx")
+                self._send(data, "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                           200, {"Content-Disposition": "attachment; filename*=UTF-8''%s" % fname})
+            elif p == "/lan/info":
+                self._json({"ok": True, "name": "池鱼Study电脑端", "errors": len(_errs()), "ip": _lan_ip()})
+            elif p == "/lan/export":
+                self._send(lan_sync.build_zip(DATA_DIR) if lan_sync else b"", "application/zip")
+            elif p == "/favicon.ico":
+                self._send(b"", "image/x-icon", 204)
+            else:
+                self._json({"error": "not found"}, 404)
+        except BaseException as ex:
+            self._json({"error": str(ex)}, 500)
+
+    # -------- POST --------
+    def do_POST(self):
+        u = urllib.parse.urlparse(self.path)
+        p = u.path
+        try:
+            body = self._body()
+            if p == "/api/update":
+                obj = json.loads(body.decode("utf-8") or "{}")
+                eid = obj.get("id")
+                fields = obj.get("fields") or {}
+                rows = _errs()
+                for e in rows:
+                    if _key(e) == eid:
+                        for k, v in fields.items():
+                            if k in ("subject", "original", "mistake", "idea",
+                                     "answer", "status", "no"):
+                                e[k] = v
+                        if "status" in fields:
+                            e["status"] = fields["status"]
+                        break
+                _save_errs(rows)
+                self._json({"ok": True})
+            elif p == "/api/delete":
+                obj = json.loads(body.decode("utf-8") or "{}")
+                eid = obj.get("id")
+                rows = [e for e in _errs() if _key(e) != eid]
+                _save_errs(rows)
+                self._json({"ok": True, "total": len(rows)})
+            elif p == "/api/printed":
+                obj = json.loads(body.decode("utf-8") or "{}")
+                eid = obj.get("id")
+                val = bool(obj.get("value"))
+                rows = _errs()
+                for e in rows:
+                    if _key(e) == eid:
+                        e["printed"] = val
+                        if val:
+                            e["printed_at"] = time.strftime("%Y-%m-%d %H:%M")
+                        else:
+                            e.pop("printed_at", None)
+                        break
+                _save_errs(rows)
+                self._json({"ok": True})
+            elif p == "/lan/import":
+                if not lan_sync:
+                    self._json({"error": "同步模块不可用"}, 500)
+                    return
+                res = lan_sync.merge_zip(body, DATA_DIR)
+                self._json(res)
+            else:
+                self._json({"error": "not found"}, 404)
+        except BaseException as ex:
+            self._json({"error": str(ex)}, 500)
+
+
+def main():
+    global DATA_DIR
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dir", default=None)
+    ap.add_argument("--port", type=int, default=8766)
+    a = ap.parse_args()
+    if a.dir:
+        DATA_DIR = os.path.abspath(a.dir)
+    os.makedirs(DATA_DIR, exist_ok=True)
+    srv = ThreadingHTTPServer(("0.0.0.0", a.port), H)
+    ip = _lan_ip()
+    print("=" * 56)
+    print("  池鱼错题 · 电脑工作台")
+    print("=" * 56)
+    print("  本机打开：  http://127.0.0.1:%d" % a.port)
+    print("  局域网地址：http://%s:%d   （手机同步用这个）" % (ip, a.port))
+    print("  数据目录：  %s" % DATA_DIR)
+    print("  按 Ctrl+C 退出")
+    print("=" * 56)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("已退出")
+    finally:
+        srv.server_close()
+
+
+if __name__ == "__main__":
+    main()
