@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>池鱼错题 · 电脑工作台</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0F1017; --panel:#171926; --panel2:#1D2030; --line:#262A3A;
+  --text:#E8EBF5; --muted:#8B93A7; --accent:#7AA2F7; --green:#9ECE6A;
+  --red:#EF5350; --amber:#FFB74D; --radius:14px;
+}
+html,body{height:100%}
+body{
+  background:radial-gradient(1200px 600px at 70% -10%,#1B2440 0%,transparent 60%),
+             radial-gradient(900px 500px at 0% 110%,#241A3A 0%,transparent 55%),var(--bg);
+  color:var(--text);font:14px/1.6 "Microsoft YaHei","Segoe UI",system-ui,sans-serif;
+  display:grid;grid-template-columns:232px 1fr;height:100vh;overflow:hidden;
+}
+/* 侧栏 */
+aside{
+  background:linear-gradient(180deg,#14161F,#101119);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;padding:20px 14px;gap:6px;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 8px 18px}
+.logo{width:34px;height:34px;border-radius:10px;
+  background:linear-gradient(135deg,#7AA2F7,#BB9AF7);display:grid;place-items:center;
+  font-size:18px;font-weight:700;color:#0B0D14}
+.brand b{font-size:16px;letter-spacing:.5px}
+.brand span{display:block;font-size:11px;color:var(--muted);font-weight:400}
+nav{display:flex;flex-direction:column;gap:4px}
+.nav-item{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;
+  color:var(--muted);cursor:pointer;user-select:none;transition:.15s;
+}
+.nav-item:hover{background:#1B1E2B;color:var(--text)}
+.nav-item.active{background:linear-gradient(90deg,rgba(122,162,247,.20),rgba(122,162,247,.06));
+  color:#fff;box-shadow:inset 0 0 0 1px rgba(122,162,247,.35)}
+.nav-item .ico{width:18px;text-align:center}
+.side-stat{margin-top:auto;padding:12px;border:1px solid var(--line);border-radius:12px;
+  background:#14161F;font-size:12px;color:var(--muted);line-height:1.8}
+.side-stat b{color:var(--text);font-size:18px}
+/* 主区 */
+main{display:flex;flex-direction:column;overflow:hidden}
+header{
+  height:58px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;border-bottom:1px solid var(--line);background:rgba(19,21,30,.75);
+  backdrop-filter:blur(8px);
+}
+header h1{font-size:17px;font-weight:600}
+header .hint{font-size:12px;color:var(--muted)}
+.view{display:none;flex:1;overflow:auto;padding:20px 24px 40px}
+.view.active{display:block}
+/* 工具栏 */
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.chip{
+  padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);
+  color:var(--muted);cursor:pointer;font-size:13px;transition:.15s;
+}
+.chip:hover{border-color:#3A4159;color:var(--text)}
+.chip.on{background:rgba(122,162,247,.16);border-color:rgba(122,162,247,.55);color:#DCE6FF}
+input[type=text],select,input[type=number]{
+  background:var(--panel);border:1px solid var(--line);color:var(--text);
+  padding:8px 12px;border-radius:10px;outline:none;font-size:13px;font-family:inherit;
+}
+input[type=text]:focus,select:focus,input[type=number]:focus{border-color:var(--accent)}
+input[type=text]{width:240px}
+.btn{
+  padding:8px 16px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel);color:var(--text);cursor:pointer;font-size:13px;
+  font-family:inherit;transition:.15s;
+}
+.btn:hover{background:var(--panel2);border-color:#3A4159}
+.btn.primary{background:linear-gradient(135deg,#5B8DEF,#7AA2F7);border:none;color:#0B0D14;
+  font-weight:600;box-shadow:0 6px 18px rgba(122,162,247,.25)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.green{background:linear-gradient(135deg,#7FB055,#9ECE6A);border:none;color:#0B0D14;font-weight:600}
+.btn.ghost{background:transparent}
+.btn.danger{color:#FFB4B4;border-color:#5A2A2A}
+/* 表格 */
+table{width:100%;border-collapse:separate;border-spacing:0 6px}
+th{font-size:12px;color:var(--muted);font-weight:500;text-align:left;padding:0 12px 6px}
+td{background:var(--panel);padding:11px 12px;border-top:1px solid var(--line);
+   border-bottom:1px solid var(--line)}
+td:first-child{border-left:1px solid var(--line);border-radius:12px 0 0 12px}
+td:last-child{border-right:1px solid var(--line);border-radius:0 12px 12px 0}
+tr.row{cursor:pointer;transition:.12s}
+tr.row:hover td{background:var(--panel2)}
+.no{color:#FF8A80;font-weight:700;font-variant-numeric:tabular-nums}
+.subj{font-size:12px;color:var(--accent)}
+.title-cell{max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.badge.ok{color:var(--green);border-color:rgba(158,206,106,.4);background:rgba(158,206,106,.1)}
+.badge.warn{color:var(--amber);border-color:rgba(255,183,77,.4);background:rgba(255,183,77,.1)}
+.badge.bad{color:#FF8A80;border-color:rgba(239,83,80,.4);background:rgba(239,83,80,.1)}
+.empty{text-align:center;color:var(--muted);padding:60px 0}
+/* 排版页 */
+.print-grid{display:grid;grid-template-columns:300px 1fr;gap:18px;height:100%}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.panel h3{font-size:13px;color:var(--muted);font-weight:500;margin-bottom:10px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.field select,.field input{width:100%}
+.switch-row{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px}
+.preview-wrap{background:#fff;border-radius:var(--radius);overflow:hidden;
+  border:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.preview-bar{height:40px;background:#1B1E2B;display:flex;align-items:center;
+  justify-content:space-between;padding:0 14px;font-size:12px;color:var(--muted)}
+.preview-wrap iframe{flex:1;border:0;width:100%;background:#fff;min-height:520px}
+/* 同步页 */
+.sync-hero{max-width:760px}
+.sync-big{font-size:30px;font-weight:700;letter-spacing:1px;color:#fff;
+  font-family:Consolas,monospace;background:#131722;border:1px solid var(--line);
+  padding:16px 20px;border-radius:14px;display:inline-block;margin:10px 0 16px}
+.steps{counter-reset:s;list-style:none;margin-top:8px}
+.steps li{counter-increment:s;padding:10px 0 10px 40px;position:relative;border-bottom:1px dashed var(--line)}
+.steps li:before{content:counter(s);position:absolute;left:0;top:10px;width:24px;height:24px;
+  border-radius:50%;background:rgba(122,162,247,.18);color:var(--accent);
+  display:grid;place-items:center;font-size:12px;font-weight:700}
+/* 弹窗 */
+.mask{position:fixed;inset:0;background:rgba(5,6,10,.62);backdrop-filter:blur(3px);
+  display:none;place-items:center;z-index:50}
+.mask.on{display:grid}
+.modal{width:min(720px,92vw);max-height:86vh;overflow:auto;background:var(--panel);
+  border:1px solid var(--line);border-radius:18px;padding:22px;
+  box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.modal h2{font-size:16px;margin-bottom:16px}
+.modal textarea{width:100%;min-height:80px;background:#12141D;border:1px solid var(--line);
+  color:var(--text);border-radius:10px;padding:10px 12px;font:13px/1.6 inherit;resize:vertical;outline:none}
+.modal textarea:focus{border-color:var(--accent)}
+.modal .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.modal .actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.toast{position:fixed;right:24px;bottom:24px;background:#1D2030;border:1px solid var(--line);
+  padding:12px 18px;border-radius:12px;color:var(--text);opacity:0;transform:translateY(8px);
+  transition:.2s;z-index:99}
+.toast.on{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand">
+    <div class="logo">池</div>
+    <div><b>池鱼错题</b><span>电脑工作台</span></div>
+  </div>
+  <nav>
+    <div class="nav-item active" data-view="errors"><span class="ico">📋</span>错题本</div>
+    <div class="nav-item" data-view="print"><span class="ico">🖨</span>排版打印</div>
+    <div class="nav-item" data-view="sync"><span class="ico">🔗</span>手机同步</div>
+  </nav>
+  <div class="side-stat">
+    共 <b id="statTotal">0</b> 道错题<br>
+    <span id="statSubj">—</span>
+  </div>
+</aside>
+
+<main>
+  <header>
+    <h1 id="viewTitle">错题本</h1>
+    <div class="hint" id="viewHint">点击任意一行可编辑</div>
+  </header>
+
+  <!-- 错题本 -->
+  <section class="view active" id="view-errors">
+    <div class="toolbar">
+      <div id="chips" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+      <input type="text" id="search" placeholder="搜索题干 / 错因 / 编号…">
+      <select id="statusFilter">
+        <option value="">全部状态</option>
+        <option value="未解决">未解决</option>
+        <option value="待查">待查</option>
+        <option value="已解决">已解决</option>
+      </select>
+      <label class="chip" id="onlyUnprinted">只看未打印</label>
+      <div style="flex:1"></div>
+      <button class="btn" onclick="loadState()">↻ 刷新</button>
+    </div>
+    <table>
+      <thead><tr>
+        <th style="width:64px">编号</th><th style="width:76px">学科</th>
+        <th>题干</th><th style="width:92px">状态</th>
+        <th style="width:120px">时间</th><th style="width:96px">操作</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="emptyTip" style="display:none">还没有错题，手机拍完同步过来吧</div>
+  </section>
+
+  <!-- 排版打印 -->
+  <section class="view" id="view-print">
+    <div class="print-grid">
+      <div class="panel">
+        <h3>输出设置</h3>
+        <div class="field">
+          <label>版本</label>
+          <select id="p_mode" onchange="refreshPreview()">
+            <option value="remind">提醒卡（只记错因）</option>
+            <option value="answer">答案版（对答案）</option>
+            <option value="question">题目版（带留白）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>学科</label>
+          <select id="p_subject" onchange="refreshPreview()"></select>
+        </div>
+        <div class="field">
+          <label>每页题数</label>
+          <select id="p_per" onchange="refreshPreview()">
+            <option value="0">自动填满</option>
+            <option value="1">1 题</option><option value="2">2 题</option>
+            <option value="3">3 题</option><option value="4">4 题</option>
+            <option value="6">6 题</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>装订边（mm）</label>
+          <input type="number" id="p_bind" value="20" min="0" max="40" onchange="refreshPreview()">
+        </div>
+        <div class="switch-row">
+          <input type="checkbox" id="p_unprinted" checked onchange="refreshPreview()">
+          <label for="p_unprinted" style="margin:0">只导未打印的</label>
+        </div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+        <button class="btn primary" style="width:100%;margin-bottom:10px" onclick="exportFile('pdf')">
+          📄 导出 PDF</button>
+        <button class="btn green" style="width:100%" onclick="exportFile('docx')">
+          📝 导出 Word</button>
+      </div>
+      <div class="preview-wrap">
+        <div class="preview-bar">
+          <span>A4 实时预览</span>
+          <span id="previewInfo">—</span>
+        </div>
+        <iframe id="previewFrame" src="/preview"></iframe>
+      </div>
+    </div>
+  </section>
+
+  <!-- 手机同步 -->
+  <section class="view" id="view-sync">
+    <div class="sync-hero">
+      <h2 style="font-size:18px;margin-bottom:6px">手机 → 电脑 一键同步</h2>
+      <p style="color:var(--muted)">手机和电脑连同一个 Wi-Fi，手机 App 里填下面的地址，点「连接电脑同步」即可。</p>
+      <div class="sync-big" id="syncAddr">http://—:8766</div>
+      <button class="btn" onclick="copyAddr()">📋 复制地址</button>
+      <ol class="steps">
+        <li>电脑：保持这个工作台开着（服务已在运行）</li>
+        <li>手机：打开 App →「我的」→「🔗 局域网同步」</li>
+        <li>手机：IP 填 <b id="syncIpText">—</b>（端口 8766），点「连接电脑同步」</li>
+        <li>同步完成：手机错题会出现在左边「错题本」里</li>
+      </ol>
+      <p style="color:var(--muted);margin-top:14px;font-size:12px">
+        提示：如果手机连不上，Windows 防火墙弹窗要点「允许访问」。
+      </p>
+    </div>
+  </section>
+</main>
+
+<!-- 编辑弹窗 -->
+<div class="mask" id="mask">
+  <div class="modal">
+    <h2>编辑错题 <span class="no" id="m_no"></span></h2>
+    <div class="grid2">
+      <div class="field"><label>学科</label><input type="text" id="m_subject" style="width:100%"></div>
+      <div class="field"><label>状态</label>
+        <select id="m_status" style="width:100%">
+          <option>未解决</option><option>待查</option><option>已解决</option>
+        </select>
+      </div>
+    </div>
+    <div class="field"><label>题干</label><textarea id="m_original"></textarea></div>
+    <div class="field"><label>错因（当时卡在哪）</label><textarea id="m_mistake"></textarea></div>
+    <div class="field"><label>我的理解（对自己讲的话）</label><textarea id="m_idea"></textarea></div>
+    <div class="field"><label>标准答案 / 解题过程</label><textarea id="m_answer"></textarea></div>
+    <div class="actions">
+      <button class="btn danger" onclick="deleteCur()">删除</button>
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn primary" onclick="saveCur()">保存</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+let STATE = { errors: [], subjects: {}, total: 0, lan_ip: "" };
+let curSubject = "";
+let curId = null;
+let onlyUnprinted = false;
+
+const $ = (id) => document.getElementById(id);
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('on'), 1800);
+}
+
+async function loadState() {
+  const r = await fetch('/api/state');
+  STATE = await r.json();
+  $('statTotal').textContent = STATE.total;
+  $('statSubj').textContent = Object.entries(STATE.subjects)
+    .map(([k, v]) => k + ' ' + v).join(' · ') || '—';
+  $('syncAddr').textContent = 'http://' + (STATE.lan_ip || '—') + ':8766';
+  $('syncIpText').textContent = STATE.lan_ip || '—';
+  renderChips();
+  renderSubjectSelect();
+  renderRows();
+  refreshPreview();
+}
+
+function renderChips() {
+  const box = $('chips');
+  const items = [['', '全部 ' + STATE.total]].concat(
+    Object.entries(STATE.subjects).map(([k, v]) => [k, k + ' ' + v]));
+  box.innerHTML = items.map(([k, label]) =>
+    `<div class="chip ${k === curSubject ? 'on' : ''}" data-s="${k}">${label}</div>`).join('');
+  box.querySelectorAll('.chip').forEach(el => {
+    el.onclick = () => { curSubject = el.dataset.s; renderChips(); renderRows(); };
+  });
+}
+
+function renderSubjectSelect() {
+  const sel = $('p_subject');
+  const cur = sel.value || '';
+  sel.innerHTML = '<option value="全部">全部</option>' +
+    Object.keys(STATE.subjects).map(k => `<option value="${k}">${k}</option>`).join('');
+  sel.value = cur && (cur === '全部' || STATE.subjects[cur]) ? cur : '全部';
+}
+
+function renderRows() {
+  const q = ($('search').value || '').trim().toLowerCase();
+  const st = $('statusFilter').value;
+  let rows = STATE.errors.filter(e => {
+    if (curSubject && e.subject !== curSubject) return false;
+    if (st && e.status !== st) return false;
+    if (onlyUnprinted && e.printed) return false;
+    if (!q) return true;
+    return (e.title + ' ' + e.mistake + ' ' + (e.no || '')).toLowerCase().includes(q);
+  });
+  $('emptyTip').style.display = rows.length ? 'none' : 'block';
+  const cls = s => s === '已解决' ? 'ok' : (s === '待查' ? 'warn' : 'bad');
+  $('rows').innerHTML = rows.map(e => `
+    <tr class="row" data-id="${e.id}">
+      <td class="no">${String(e.no || '').padStart(3, '0')}</td>
+      <td class="subj">${e.subject || ''}</td>
+      <td class="title-cell" title="${esc(e.title)}">${esc(e.title)}</td>
+      <td><span class="badge ${cls(e.status)}">${e.status}</span></td>
+      <td style="color:var(--muted);font-size:12px">${e.time || ''}</td>
+      <td><button class="btn ghost" style="padding:4px 10px;font-size:12px"
+            onclick="event.stopPropagation();togglePrinted('${e.id}',${!e.printed})">
+            ${e.printed ? '✓已印' : '未印'}</button></td>
+    </tr>`).join('');
+  $('rows').querySelectorAll('tr.row').forEach(tr => {
+    tr.onclick = () => openEdit(tr.dataset.id);
+  });
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function openEdit(id) {
+  const e = STATE.errors.find(x => x.id === id);
+  if (!e) return;
+  curId = id;
+  $('m_no').textContent = '#' + String(e.no || '').padStart(3, '0');
+  $('m_subject').value = e.subject || '';
+  $('m_status').value = e.status || '未解决';
+  $('m_original').value = e.title || '';
+  $('m_mistake').value = e.mistake || '';
+  $('m_idea').value = e.idea || '';
+  $('m_answer').value = e.answer || '';
+  $('mask').classList.add('on');
+}
+
+function closeModal() { $('mask').classList.remove('on'); curId = null; }
+
+async function saveCur() {
+  const fields = {
+    subject: $('m_subject').value.trim(),
+    status: $('m_status').value,
+    original: $('m_original').value,
+    mistake: $('m_mistake').value,
+    idea: $('m_idea').value,
+    answer: $('m_answer').value,
+  };
+  await fetch('/api/update', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: curId, fields })
+  });
+  closeModal(); await loadState(); toast('已保存');
+}
+
+async function deleteCur() {
+  if (!confirm('确定删除这道错题？')) return;
+  await fetch('/api/delete', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: curId })
+  });
+  closeModal(); await loadState(); toast('已删除');
+}
+
+async function togglePrinted(id, val) {
+  await fetch('/api/printed', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, value: val })
+  });
+  await loadState();
+}
+
+function previewQuery() {
+  return 'mode=' + $('p_mode').value +
+    '&subject=' + encodeURIComponent($('p_subject').value) +
+    '&per_page=' + $('p_per').value +
+    '&bind=' + $('p_bind').value +
+    '&unprinted=' + ($('p_unprinted').checked ? 1 : 0) +
+    '&t=' + Date.now();
+}
+
+function refreshPreview() {
+  const f = $('previewFrame');
+  f.src = '/preview?' + previewQuery();
+}
+
+function exportFile(kind) {
+  const url = '/export/' + kind + '?' + previewQuery();
+  toast(kind === 'pdf' ? '正在生成 PDF…' : '正在生成 Word…');
+  window.location = url;
+}
+
+function copyAddr() {
+  const t = $('syncAddr').textContent;
+  navigator.clipboard.writeText(t).then(() => toast('地址已复制'));
+}
+
+function switchView(name) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === name));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  const v = document.getElementById('view-' + name);
+  if (v) v.classList.add('active');
+  const titles = { errors: '错题本', print: '排版打印', sync: '手机同步' };
+  const hints = { errors: '点击任意一行可编辑', print: '左边调设置，右边实时看效果', sync: '同一 Wi-Fi 下手机无线同步' };
+  document.getElementById('viewTitle').textContent = titles[name] || '';
+  document.getElementById('viewHint').textContent = hints[name] || '';
+  if (name === 'print') refreshPreview();
+  try { location.hash = name; } catch (e) {}
+}
+document.querySelectorAll('.nav-item').forEach(el => {
+  el.onclick = () => switchView(el.dataset.view);
+});
+if (location.hash) { const h = location.hash.slice(1); if (h) setTimeout(() => switchView(h), 400); }
+
+$('search').oninput = renderRows;
+$('statusFilter').onchange = renderRows;
+$('onlyUnprinted').onclick = () => {
+  onlyUnprinted = !onlyUnprinted;
+  $('onlyUnprinted').classList.toggle('on', onlyUnprinted);
+  renderRows();
+};
+$('mask').onclick = (e) => { if (e.target.id === 'mask') closeModal(); };
+
+loadState();
+setInterval(() => { if (document.querySelector('.nav-item.active').dataset.view === 'errors') loadState(); }, 15000);
+</script>
+</body>
+</html>
