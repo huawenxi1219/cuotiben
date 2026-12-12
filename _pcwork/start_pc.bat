@@ -1,3 +1,3 @@
 @echo off
 cd /d "%~dp0"
-python server.py >> _server.log 2>&1
+python watchdog.py >> _watchdog_console.log 2>&1
