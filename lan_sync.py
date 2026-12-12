@@ -247,60 +247,166 @@ def sync_both(host, port, data_dir, timeout=60):
     r2 = push(host, port, data_dir, timeout)
     return {"pulled": r1, "pushed": r2}
 
-
-# ---------- 自动发现（无感互联） ----------
+# ---------- 专属桥梁：记住地址 + UDP 信标 ----------
+BEACON_PORT = 8767
+BEACON_MAGIC = "chiyu-pc"
 DISCOVER_CACHE = {"host": None, "ts": 0}
 
 
-def discover(port=None, timeout=0.4):
-    """扫本网段找运行着「池鱼Study电脑端」的机器。
+def _host_file(data_dir):
+    return os.path.join(data_dir, "lan_host.json")
 
-    返回 {"host": "192.168.1.5", "info": {...}}；找不到返回 {"host": None}。
-    结果缓存 60 秒，避免每次同步都扫。
-    """
+
+def load_saved_host(data_dir):
+    """上次成功同步过的电脑地址。"""
+    try:
+        p = _host_file(data_dir)
+        if not os.path.exists(p):
+            return None
+        with io.open(p, encoding="utf-8-sig") as f:
+            d = json.loads(f.read() or "{}")
+        h = (d.get("host") or "").strip()
+        return h or None
+    except BaseException:
+        return None
+
+
+def save_host(data_dir, host):
+    try:
+        if not data_dir or not host:
+            return
+        os.makedirs(data_dir, exist_ok=True)
+        tmp = _host_file(data_dir) + ".tmp"
+        with io.open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps({"host": host}, ensure_ascii=False))
+        os.replace(tmp, _host_file(data_dir))
+    except BaseException:
+        pass
+
+
+def listen_beacon(timeout=3.0):
+    """听电脑每 2 秒发的 UDP 广播，直接拿到它的 IP（2~3 秒出结果）。"""
     import time as _time
-    port = int(port or LAN_PORT)
-    if DISCOVER_CACHE["host"] and (_time.time() - DISCOVER_CACHE["ts"] < 60):
-        return {"host": DISCOVER_CACHE["host"], "info": None, "cached": True}
+    s = None
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        except BaseException:
+            pass
+        s.bind(("", BEACON_PORT))
+        s.settimeout(0.4)
+        deadline = _time.time() + timeout
+        while _time.time() < deadline:
+            try:
+                data, addr = s.recvfrom(1024)
+            except socket.timeout:
+                continue
+            except BaseException:
+                break
+            try:
+                j = json.loads(data.decode("utf-8"))
+            except BaseException:
+                continue
+            if j.get("app") == BEACON_MAGIC and addr and addr[0]:
+                return addr[0]
+    except BaseException:
+        return None
+    finally:
+        try:
+            if s:
+                s.close()
+        except BaseException:
+            pass
+    return None
+
+
+def _probe(host, port, timeout=1.2):
+    s = None
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(timeout)
+        return s.connect_ex((host, int(port))) == 0
+    except BaseException:
+        return False
+    finally:
+        try:
+            if s:
+                s.close()
+        except BaseException:
+            pass
+
+
+def _scan_subnet(port, budget=6.0):
+    """兜底：扫本网段，但最多花 budget 秒。"""
+    import time as _time
     my = lan_ip()
     if not my or my.startswith("127."):
-        return {"host": None}
+        return None
     base = my.rsplit(".", 1)[0]
     found = {"host": None}
     lock = threading.Lock()
+    deadline = _time.time() + budget
 
     def probe(i):
+        if found["host"] or _time.time() > deadline:
+            return
         host = "%s.%d" % (base, i)
-        s = None
-        try:
-            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            s.settimeout(timeout)
-            if s.connect_ex((host, port)) == 0:
-                with lock:
-                    if found["host"] is None:
-                        found["host"] = host
-        except BaseException:
-            pass
-        finally:
-            try:
-                if s:
-                    s.close()
-            except BaseException:
-                pass
+        if _probe(host, port, 0.35):
+            with lock:
+                if found["host"] is None:
+                    found["host"] = host
 
-    # 分批并发扫 1..254
-    for start in range(1, 255, 64):
+    for start in range(1, 255, 32):
+        if found["host"] or _time.time() > deadline:
+            break
         ths = []
-        for i in range(start, min(start + 64, 255)):
+        for i in range(start, min(start + 32, 255)):
             th = threading.Thread(target=probe, args=(i,), daemon=True)
             th.start()
             ths.append(th)
+        end = min(_time.time() + 0.6, deadline)
         for th in ths:
-            th.join(timeout + 0.15)
-        if found["host"]:
-            break
-    if found["host"]:
-        DISCOVER_CACHE["host"] = found["host"]
+            left = end - _time.time()
+            if left <= 0:
+                break
+            th.join(left)
+    return found["host"]
+
+
+def discover(port=None, data_dir=None, timeout=3.0):
+    """找电脑：上次地址 → UDP 广播 → 兜底扫描。
+
+    返回 {"host": "192.168.1.6", "via": "saved|beacon|scan"} 或 {"host": None}
+    """
+    import time as _time
+    port = int(port or LAN_PORT)
+
+    # 0) 缓存（60 秒内直接复用）
+    if DISCOVER_CACHE["host"] and (_time.time() - DISCOVER_CACHE["ts"] < 60):
+        if _probe(DISCOVER_CACHE["host"], port, 0.8):
+            return {"host": DISCOVER_CACHE["host"], "via": "cache"}
+
+    # 1) 上次成功用过的地址（最快，直接连）
+    if data_dir:
+        h = load_saved_host(data_dir)
+        if h and _probe(h, port, 1.2):
+            DISCOVER_CACHE["host"] = h
+            DISCOVER_CACHE["ts"] = _time.time()
+            return {"host": h, "via": "saved"}
+
+    # 2) 听电脑广播（2~3 秒）
+    h = listen_beacon(timeout)
+    if h and _probe(h, port, 1.5):
+        DISCOVER_CACHE["host"] = h
         DISCOVER_CACHE["ts"] = _time.time()
-        return {"host": found["host"], "info": None}
+        return {"host": h, "via": "beacon"}
+
+    # 3) 兜底扫描（最多 6 秒）
+    h = _scan_subnet(port, 6.0)
+    if h:
+        DISCOVER_CACHE["host"] = h
+        DISCOVER_CACHE["ts"] = _time.time()
+        return {"host": h, "via": "scan"}
     return {"host": None}

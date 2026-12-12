@@ -11113,11 +11113,11 @@ def main(page: ft.Page):
                             h = host
                             if not h:
                                 try:
-                                    _lan_status.value = "🔍 正在查找电脑…"
+                                    _lan_status.value = "🔗 正在连接电脑…"
                                     page.update()
                                 except BaseException:
                                     pass
-                                d = lan_sync.discover()
+                                d = lan_sync.discover(lan_sync.LAN_PORT, DATA_DIR)
                                 h = d.get("host") or ""
                             if not h:
                                 last_err = "没找到电脑"
@@ -11125,6 +11125,10 @@ def main(page: ft.Page):
                                     continue
                                 break
                             r = lan_sync.sync_both(h, lan_sync.LAN_PORT, DATA_DIR)
+                            try:
+                                lan_sync.save_host(DATA_DIR, h)
+                            except BaseException:
+                                pass
                             _lan_status.value = ("✅ 已同步：从电脑拿到 %d 条，本地共 %d 条"
                                                  % (r["pulled"]["added"], r["pulled"]["total"]))
                             _lan_status.color = "#81C784"
@@ -11430,6 +11434,10 @@ def main(page: ft.Page):
                         if not d.get("host"):
                             return
                         r = lan_sync.sync_both(d["host"], lan_sync.LAN_PORT, DATA_DIR)
+                        try:
+                            lan_sync.save_host(DATA_DIR, d["host"])
+                        except BaseException:
+                            pass
                         n = (r.get("pulled") or {}).get("added", 0)
                         if n:
                             show_toast(f"✅ 已和电脑同步 {n} 条错题", "green")

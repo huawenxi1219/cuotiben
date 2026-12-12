@@ -177,6 +177,25 @@ def _docx(q):
 
 
 
+
+# ---------- UDP 广播信标 ----------
+BEACON_PORT = 8767
+
+
+def _beacon_loop(port):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    except BaseException:
+        pass
+    while True:
+        try:
+            msg = json.dumps({"app": "chiyu-pc", "port": port, "ip": _lan_ip()}).encode("utf-8")
+            s.sendto(msg, ("255.255.255.255", BEACON_PORT))
+        except BaseException:
+            pass
+        time.sleep(2)
+
 # ---------- 开机自启 ----------
 def _startup_dir():
     return os.path.join(os.environ.get("APPDATA", ""),
@@ -342,6 +361,7 @@ def main():
         DATA_DIR = os.path.abspath(a.dir)
     os.makedirs(DATA_DIR, exist_ok=True)
     srv = ThreadingHTTPServer(("0.0.0.0", a.port), H)
+    threading.Thread(target=_beacon_loop, args=(a.port,), daemon=True).start()
     ip = _lan_ip()
     print("=" * 56)
     print("  池鱼错题 · 电脑工作台")
