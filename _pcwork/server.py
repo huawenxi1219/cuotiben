@@ -35,6 +35,9 @@ except BaseException:
 DATA_DIR = os.path.join(os.path.dirname(HERE), "data")
 UI_FILE = os.path.join(HERE, "ui", "index.html")
 
+# 所有「读-改-写」数据文件的操作都串行化，避免并发丢数据/写坏文件
+_DATA_LOCK = threading.Lock()
+
 
 # ---------- 数据 ----------
 def _errs():
@@ -57,7 +60,7 @@ def _errs():
 def _save_errs(rows):
     p = os.path.join(DATA_DIR, "errors.jsonl")
     os.makedirs(DATA_DIR, exist_ok=True)
-    tmp = p + ".tmp"
+    tmp = p + ".%d.tmp" % threading.get_ident()
     with io.open(tmp, "w", encoding="utf-8", newline="\n") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
@@ -255,6 +258,51 @@ def _html(q):
     name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "提醒卡")
     inter = q.get("interactive", ["0"])[0] == "1"
     return wb.build_html(rows, "错题卡", mode, per_page, lay, "%s · %s" % (subject, name), inter)
+
+
+def _notes_path():
+    return os.path.join(DATA_DIR, "notes.jsonl")
+
+
+def _notes():
+    rows = []
+    p = _notes_path()
+    if not os.path.exists(p):
+        return rows
+    with io.open(p, encoding="utf-8-sig") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rows.append(json.loads(line))
+            except BaseException:
+                pass
+    rows.sort(key=lambda x: x.get("timestamp") or 0)
+    return rows
+
+
+def _save_notes(rows):
+    p = _notes_path()
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = p + ".%d.tmp" % threading.get_ident()
+    with io.open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    os.replace(tmp, p)
+
+
+def _note_payload():
+    out = []
+    for n in _notes():
+        out.append({
+            "id": str(n.get("event_id") or ("n-%s" % (n.get("timestamp") or 0))),
+            "subject": n.get("subject") or "",
+            "content": n.get("content") or "",
+            "tags": n.get("tags") or [],
+            "time": n.get("time") or "",
+        })
+    return {"notes": out, "total": len(out)}
 
 
 def _mark_printed(rows):
@@ -821,6 +869,28 @@ class H(BaseHTTPRequestHandler):
                 self._send(_phone_icon_png(), "image/png")
             elif p == "/api/notes":
                 self._json(_note_payload())
+            elif p == "/api/ai/config":
+                c = _ai_cfg()
+                c["api_key"] = (c.get("api_key") or "")[:8] + "…" if c.get("api_key") else ""
+                self._json(c)
+            elif p == "/api/export/archive":
+                rows = _errs()
+                lines = ["# 池鱼错题本档案\n"]
+                for e in rows:
+                    lines.append("## %s %s %s" % (e.get("code") or ("%03d" % int(e.get("no") or 0)),
+                                                  e.get("subject") or "", e.get("status") or ""))
+                    lines.append("- 题干：" + (e.get("original") or ""))
+                    if e.get("mistake"):
+                        lines.append("- 错因：" + e.get("mistake"))
+                    if e.get("idea"):
+                        lines.append("- 我的理解：" + e.get("idea"))
+                    if e.get("answer"):
+                        lines.append("- 答案：" + e.get("answer"))
+                    lines.append("")
+                data = "\n".join(lines).encode("utf-8")
+                self._send(data, "text/markdown; charset=utf-8", 200,
+                           {"Content-Disposition": "attachment; filename*=UTF-8''%s"
+                            % urllib.parse.quote("错题档案.md")})
             elif p == "/api/pending":
                 self._json({"files": _pending_images()})
             elif p == "/qr.png":
@@ -853,209 +923,211 @@ class H(BaseHTTPRequestHandler):
         p = u.path
         try:
             body = self._body()
-            if p == "/api/update":
-                obj = json.loads(body.decode("utf-8") or "{}")
-                eid = obj.get("id")
-                fields = obj.get("fields") or {}
-                rows = _errs()
-                for e in rows:
-                    if _key(e) == eid:
-                        for k, v in fields.items():
-                            if k in ("subject", "original", "mistake", "idea",
-                                     "answer", "status", "no"):
-                                e[k] = v
-                        if "status" in fields:
-                            e["status"] = fields["status"]
-                        break
-                _save_errs(rows)
-                self._json({"ok": True})
-            elif p == "/api/delete":
-                obj = json.loads(body.decode("utf-8") or "{}")
-                eid = obj.get("id")
-                rows = [e for e in _errs() if _key(e) != eid]
-                _save_errs(rows)
-                self._json({"ok": True, "total": len(rows)})
-            elif p == "/api/autostart":
-                obj = json.loads(body.decode("utf-8") or "{}")
-                on = _set_autostart(bool(obj.get("on")))
-                self._json({"ok": True, "on": on})
-            elif p == "/api/ai/config":
-                c = _ai_cfg()
-                c["api_key"] = (c.get("api_key") or "")[:8] + "…" if c.get("api_key") else ""
-                self._json(c)
-            elif p == "/api/block":
-                obj = json.loads(body.decode("utf-8") or "{}")
-                eid = obj.get("id")
-                rows = _errs()
-                for e in rows:
-                    if _key(e) == eid:
-                        if obj.get("wide") is not None:
-                            e["wide"] = obj["wide"]
-                            e["block_w"] = 0
-                        if obj.get("w") is not None:
-                            vw = float(obj["w"] or 0)
-                            if vw < 0:
-                                e["wide"] = "half"
-                                e["block_w"] = 0
-                            else:
-                                e["block_w"] = vw
-                        if obj.get("h") is not None:
-                            e["block_h"] = float(obj["h"] or 0)
-                        if obj.get("cols") is not None:
-                            e["cols"] = int(obj["cols"])
-                        if obj.get("hide") is not None:
-                            e["hide"] = list(obj["hide"])
-                        break
-                _save_errs(rows)
-                self._json({"ok": True})
-            elif p == "/api/cardheight":
-                obj = json.loads(body.decode("utf-8") or "{}")
-                eid = obj.get("id")
-                h = float(obj.get("h") or 0)
-                rows = _errs()
-                for e in rows:
-                    if _key(e) == eid:
-                        e["card_h"] = h
-                        break
-                _save_errs(rows)
-                self._json({"ok": True, "h": h})
-            elif p == "/api/ai/config":
-                obj = json.loads(body.decode("utf-8") or "{}")
-                cfg = _ai_cfg()
-                for k in ("api_key", "base_url", "model"):
-                    if obj.get(k):
-                        cfg[k] = obj[k]
-                _ai_save_cfg(cfg)
-                self._json({"ok": True})
-            elif p == "/api/ocr":
-                obj = json.loads(body.decode("utf-8") or "{}")
-                eid = obj.get("id")
-                fn = obj.get("file")
-                subj_hint = obj.get("subject") or ""
-                if not fn and eid:
-                    for e in _errs():
-                        if _key(e) == eid:
-                            imgs = e.get("images") or []
-                            fn = imgs[0] if imgs else ""
-                            subj_hint = e.get("subject") or subj_hint
-                            break
-                if not fn:
-                    self._json({"ok": False, "error": "没有图片"}, 400)
-                    return
-                res = _ai_ocr(fn, subj_hint)
-                if res.get("ok") and eid:
+            with _DATA_LOCK:
+                if p == "/api/update":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    eid = obj.get("id")
+                    fields = obj.get("fields") or {}
                     rows = _errs()
                     for e in rows:
                         if _key(e) == eid:
-                            if res.get("original"):
-                                e["original"] = res["original"]
-                            if res.get("subject"):
-                                old_sub = e.get("subject") or ""
-                                e["subject"] = res["subject"]
-                                if old_sub != res["subject"]:
-                                    e["no"] = _next_no([x for x in rows if x is not e], res["subject"])
-                                    e["code"] = _make_code(res["subject"], e["no"])
+                            for k, v in fields.items():
+                                if k in ("subject", "original", "mistake", "idea",
+                                         "answer", "status", "no"):
+                                    e[k] = v
+                            if "status" in fields:
+                                e["status"] = fields["status"]
                             break
                     _save_errs(rows)
-                    res["code"] = None
-                self._json(res)
-            elif p == "/api/notes/add":
-                obj = json.loads(body.decode("utf-8") or "{}")
-                import time as _t
-                rows = _notes()
-                rows.append({
-                    "type": "note",
-                    "subject": obj.get("subject") or "",
-                    "content": obj.get("content") or "",
-                    "tags": obj.get("tags") or [],
-                    "timestamp": int(_t.time() * 1000),
-                    "time": _t.strftime("%Y-%m-%d %H:%M"),
-                    "event_id": "npc-%d" % int(_t.time() * 1000),
-                })
-                _save_notes(rows)
-                self._json({"ok": True})
-            elif p == "/api/notes/delete":
-                obj = json.loads(body.decode("utf-8") or "{}")
-                nid = obj.get("id")
-                rows = [n for n in _notes() if str(n.get("event_id")) != str(nid)]
-                _save_notes(rows)
-                self._json({"ok": True})
-            elif p == "/api/export/archive":
-                rows = _errs()
-                lines = ["# 池鱼错题本档案\n"]
-                for e in rows:
-                    lines.append("## %03d %s %s" % (int(e.get("no") or 0), e.get("subject") or "", e.get("status") or ""))
-                    lines.append("- 题干：" + (e.get("original") or ""))
-                    if e.get("mistake"):
-                        lines.append("- 错因：" + e.get("mistake"))
-                    if e.get("idea"):
-                        lines.append("- 我的理解：" + e.get("idea"))
-                    if e.get("answer"):
-                        lines.append("- 答案：" + e.get("answer"))
-                    lines.append("")
-                data = "\n".join(lines).encode("utf-8")
-                self._send(data, "text/markdown; charset=utf-8", 200,
-                           {"Content-Disposition": "attachment; filename*=UTF-8''%s" % urllib.parse.quote("错题档案.md")})
-            elif p == "/api/upload":
-                q = urllib.parse.parse_qs(u.query)
-                name = (q.get("name") or [""])[0]
-                fn = _save_image(body, name)
-                auto = (q.get("auto") or [""])[0] == "1"
-                subj = (q.get("subject") or ["待分类"])[0] or "待分类"
-                res = {"ok": True, "file": fn, "url": "/img/" + fn}
-                if auto:
-                    rec = _new_error({"subject": subj, "images": [fn]})
-                    res["code"] = rec.get("code")
-                    res["no"] = rec.get("no")
-                    # 后台自动 AI 识别（不阻塞手机上传）
-                    def _bg(rec_id=rec.get("event_id"), f=fn, hint=subj):
-                        try:
-                            time.sleep(0.5)
-                            r = _ai_ocr(f, hint)
-                            if not r.get("ok"):
-                                return
-                            rows = _errs()
-                            for e in rows:
-                                if str(e.get("event_id")) == str(rec_id):
-                                    if r.get("original"):
-                                        e["original"] = r["original"]
-                                    if r.get("subject") and r["subject"] != (e.get("subject") or ""):
-                                        e["subject"] = r["subject"]
-                                        e["no"] = _next_no([x for x in rows if x is not e], r["subject"])
-                                        e["code"] = _make_code(r["subject"], e["no"])
-                                    break
-                            _save_errs(rows)
-                        except BaseException:
-                            pass
-                    threading.Thread(target=_bg, daemon=True).start()
-                self._json(res)
-            elif p == "/api/create":
-                obj = json.loads(body.decode("utf-8") or "{}")
-                rec = _new_error(obj)
-                self._json({"ok": True, "no": rec["no"]})
-            elif p == "/api/printed":
-                obj = json.loads(body.decode("utf-8") or "{}")
-                eid = obj.get("id")
-                val = bool(obj.get("value"))
-                rows = _errs()
-                for e in rows:
-                    if _key(e) == eid:
-                        e["printed"] = val
-                        if val:
-                            e["printed_at"] = time.strftime("%Y-%m-%d %H:%M")
-                        else:
-                            e.pop("printed_at", None)
-                        break
-                _save_errs(rows)
-                self._json({"ok": True})
-            elif p == "/lan/import":
-                if not lan_sync:
-                    self._json({"error": "同步模块不可用"}, 500)
-                    return
-                res = lan_sync.merge_zip(body, DATA_DIR)
-                self._json(res)
-            else:
-                self._json({"error": "not found"}, 404)
+                    self._json({"ok": True})
+                elif p == "/api/delete":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    eid = obj.get("id")
+                    rows = [e for e in _errs() if _key(e) != eid]
+                    _save_errs(rows)
+                    self._json({"ok": True, "total": len(rows)})
+                elif p == "/api/autostart":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    on = _set_autostart(bool(obj.get("on")))
+                    self._json({"ok": True, "on": on})
+                elif p == "/api/ai/config":
+                    c = _ai_cfg()
+                    c["api_key"] = (c.get("api_key") or "")[:8] + "…" if c.get("api_key") else ""
+                    self._json(c)
+                elif p == "/api/block":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    eid = obj.get("id")
+                    rows = _errs()
+                    for e in rows:
+                        if _key(e) == eid:
+                            if obj.get("wide") is not None:
+                                e["wide"] = obj["wide"]
+                                e["block_w"] = 0
+                            if obj.get("w") is not None:
+                                vw = float(obj["w"] or 0)
+                                if vw < 0:
+                                    e["wide"] = "half"
+                                    e["block_w"] = 0
+                                else:
+                                    e["block_w"] = vw
+                            if obj.get("h") is not None:
+                                e["block_h"] = float(obj["h"] or 0)
+                            if obj.get("cols") is not None:
+                                e["cols"] = int(obj["cols"])
+                            if obj.get("hide") is not None:
+                                e["hide"] = list(obj["hide"])
+                            break
+                    _save_errs(rows)
+                    self._json({"ok": True})
+                elif p == "/api/cardheight":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    eid = obj.get("id")
+                    h = float(obj.get("h") or 0)
+                    rows = _errs()
+                    for e in rows:
+                        if _key(e) == eid:
+                            e["card_h"] = h
+                            e["block_h"] = h
+                            break
+                    _save_errs(rows)
+                    self._json({"ok": True, "h": h})
+                elif p == "/api/ai/config":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    cfg = _ai_cfg()
+                    for k in ("api_key", "base_url", "model"):
+                        if obj.get(k):
+                            cfg[k] = obj[k]
+                    _ai_save_cfg(cfg)
+                    self._json({"ok": True})
+                elif p == "/api/ocr":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    eid = obj.get("id")
+                    fn = obj.get("file")
+                    subj_hint = obj.get("subject") or ""
+                    if not fn and eid:
+                        for e in _errs():
+                            if _key(e) == eid:
+                                imgs = e.get("images") or []
+                                fn = imgs[0] if imgs else ""
+                                subj_hint = e.get("subject") or subj_hint
+                                break
+                    if not fn:
+                        self._json({"ok": False, "error": "没有图片"}, 400)
+                        return
+                    res = _ai_ocr(fn, subj_hint)
+                    if res.get("ok") and eid:
+                        rows = _errs()
+                        for e in rows:
+                            if _key(e) == eid:
+                                if res.get("original"):
+                                    e["original"] = res["original"]
+                                if res.get("subject"):
+                                    old_sub = e.get("subject") or ""
+                                    e["subject"] = res["subject"]
+                                    if old_sub != res["subject"]:
+                                        e["no"] = _next_no([x for x in rows if x is not e], res["subject"])
+                                        e["code"] = _make_code(res["subject"], e["no"])
+                                break
+                        _save_errs(rows)
+                        res["code"] = None
+                    self._json(res)
+                elif p == "/api/notes/add":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    import time as _t
+                    rows = _notes()
+                    rows.append({
+                        "type": "note",
+                        "subject": obj.get("subject") or "",
+                        "content": obj.get("content") or "",
+                        "tags": obj.get("tags") or [],
+                        "timestamp": int(_t.time() * 1000),
+                        "time": _t.strftime("%Y-%m-%d %H:%M"),
+                        "event_id": "npc-%d" % int(_t.time() * 1000),
+                    })
+                    _save_notes(rows)
+                    self._json({"ok": True})
+                elif p == "/api/notes/delete":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    nid = obj.get("id")
+                    rows = [n for n in _notes() if str(n.get("event_id")) != str(nid)]
+                    _save_notes(rows)
+                    self._json({"ok": True})
+                elif p == "/api/export/archive":
+                    rows = _errs()
+                    lines = ["# 池鱼错题本档案\n"]
+                    for e in rows:
+                        lines.append("## %03d %s %s" % (int(e.get("no") or 0), e.get("subject") or "", e.get("status") or ""))
+                        lines.append("- 题干：" + (e.get("original") or ""))
+                        if e.get("mistake"):
+                            lines.append("- 错因：" + e.get("mistake"))
+                        if e.get("idea"):
+                            lines.append("- 我的理解：" + e.get("idea"))
+                        if e.get("answer"):
+                            lines.append("- 答案：" + e.get("answer"))
+                        lines.append("")
+                    data = "\n".join(lines).encode("utf-8")
+                    self._send(data, "text/markdown; charset=utf-8", 200,
+                               {"Content-Disposition": "attachment; filename*=UTF-8''%s" % urllib.parse.quote("错题档案.md")})
+                elif p == "/api/upload":
+                    q = urllib.parse.parse_qs(u.query)
+                    name = (q.get("name") or [""])[0]
+                    fn = _save_image(body, name)
+                    auto = (q.get("auto") or [""])[0] == "1"
+                    subj = (q.get("subject") or ["待分类"])[0] or "待分类"
+                    res = {"ok": True, "file": fn, "url": "/img/" + fn}
+                    if auto:
+                        rec = _new_error({"subject": subj, "images": [fn]})
+                        res["code"] = rec.get("code")
+                        res["no"] = rec.get("no")
+                        # 后台自动 AI 识别（不阻塞手机上传）
+                        def _bg(rec_id=rec.get("event_id"), f=fn, hint=subj):
+                            try:
+                                time.sleep(0.5)
+                                r = _ai_ocr(f, hint)
+                                if not r.get("ok"):
+                                    return
+                                rows = _errs()
+                                for e in rows:
+                                    if str(e.get("event_id")) == str(rec_id):
+                                        if r.get("original"):
+                                            e["original"] = r["original"]
+                                        if r.get("subject") and r["subject"] != (e.get("subject") or ""):
+                                            e["subject"] = r["subject"]
+                                            e["no"] = _next_no([x for x in rows if x is not e], r["subject"])
+                                            e["code"] = _make_code(r["subject"], e["no"])
+                                        break
+                                _save_errs(rows)
+                            except BaseException:
+                                pass
+                        threading.Thread(target=_bg, daemon=True).start()
+                    self._json(res)
+                elif p == "/api/create":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    rec = _new_error(obj)
+                    self._json({"ok": True, "no": rec["no"]})
+                elif p == "/api/printed":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    eid = obj.get("id")
+                    val = bool(obj.get("value"))
+                    rows = _errs()
+                    for e in rows:
+                        if _key(e) == eid:
+                            e["printed"] = val
+                            if val:
+                                e["printed_at"] = time.strftime("%Y-%m-%d %H:%M")
+                            else:
+                                e.pop("printed_at", None)
+                            break
+                    _save_errs(rows)
+                    self._json({"ok": True})
+                elif p == "/lan/import":
+                    if not lan_sync:
+                        self._json({"error": "同步模块不可用"}, 500)
+                        return
+                    res = lan_sync.merge_zip(body, DATA_DIR)
+                    self._json(res)
+                else:
+                    self._json({"error": "not found"}, 404)
         except BaseException as ex:
             self._json({"error": str(ex)}, 500)
 
