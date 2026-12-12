@@ -197,7 +197,13 @@ def _next_no(rows, subject):
 
 def _make_code(subject, no):
     sub = (subject or "待分类").strip() or "待分类"
-    return "%s-%03d" % (sub[:2] if len(sub) > 2 else sub, no)
+    if sub in ("待分类", "未分类"):
+        prefix = "T"
+    elif len(sub) <= 2:
+        prefix = sub
+    else:
+        prefix = sub[:2]
+    return "%s-%03d" % (prefix, no if isinstance(no, int) else int(no or 0))
 
 
 def _new_error(fields):
@@ -1132,6 +1138,22 @@ class H(BaseHTTPRequestHandler):
             self._json({"error": str(ex)}, 500)
 
 
+def _ensure_codes():
+    """老数据没有 code 的，补上并写回文件。"""
+    try:
+        rows = _errs()
+        changed = False
+        for e in rows:
+            if not e.get("code"):
+                e["code"] = _make_code(e.get("subject"), e.get("no") or 0)
+                changed = True
+        if changed:
+            _save_errs(rows)
+            print("[启动] 已补齐 %d 条旧题号" % sum(1 for e in rows if e.get("code")))
+    except BaseException:
+        pass
+
+
 def main():
     global DATA_DIR
     ap = argparse.ArgumentParser()
@@ -1141,6 +1163,7 @@ def main():
     if a.dir:
         DATA_DIR = os.path.abspath(a.dir)
     os.makedirs(DATA_DIR, exist_ok=True)
+    _ensure_codes()
     srv = ThreadingHTTPServer(("0.0.0.0", a.port), H)
     threading.Thread(target=_beacon_loop, args=(a.port,), daemon=True).start()
     ip = _lan_ip()
