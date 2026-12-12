@@ -39,7 +39,7 @@ def _read_jsonl(path):
     out = []
     if not os.path.exists(path):
         return out
-    with io.open(path, encoding="utf-8") as f:
+    with io.open(path, encoding="utf-8-sig") as f:
         for line in f:
             line = line.strip()
             if not line:

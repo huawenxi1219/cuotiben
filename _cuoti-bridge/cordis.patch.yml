@@ -1,0 +1,3 @@
+- insert:
+    - id: cuoti-bridge
+      name: '@local/cuoti-bridge'
