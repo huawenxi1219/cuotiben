@@ -278,47 +278,86 @@ def _beacon_loop(port):
 
 # ---------- 手机上传页面 ----------
 PHONE_HTML = """<!doctype html><html lang=zh><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>拍照上传到电脑</title>
+<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0F1017">
+<link rel="manifest" href="/phone/manifest.json">
+<link rel="icon" href="/phone/icon.png">
+<title>池鱼拍照</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#0F1017;color:#E8EBF5;font:16px/1.6 -apple-system,"Microsoft YaHei",sans-serif;padding:18px}
-h1{font-size:20px;margin:6px 0 4px}
-p.sub{color:#8B93A7;font-size:13px;margin:0 0 18px}
-.big{display:flex;width:100%;box-sizing:border-box;align-items:center;justify-content:center;gap:10px;height:88px;border-radius:18px;
-  background:#1781FF;color:#fff;font-size:22px;font-weight:700;margin-bottom:14px;cursor:pointer}
-.big.alt{background:#1D2030;border:1px solid #2A3040;color:#DCE6FF}
-.big:active{filter:brightness(.9)}
-#log{margin-top:14px;font-size:14px;color:#8B93A7;white-space:pre-wrap}
-.item{display:flex;align-items:center;gap:10px;background:#171926;border:1px solid #262A3A;
-  border-radius:12px;padding:8px;margin-top:8px;font-size:13px}
-.item img{width:48px;height:48px;object-fit:cover;border-radius:8px}
-.ok{color:#9ECE6A}.bad{color:#EF5350}
+html,body{overflow-x:hidden}
+body{margin:0;background:#0F1017;color:#E8EBF5;font:16px/1.6 -apple-system,"Microsoft YaHei",sans-serif;
+  padding:16px;min-height:100vh;max-width:100%}
+h1{font-size:22px;margin:4px 0 2px}
+p.sub{color:#8B93A7;font-size:13px;margin:0 0 16px}
+.status{display:flex;align-items:center;gap:8px;font-size:13px;color:#8B93A7;margin-bottom:16px}
+.dot{width:9px;height:9px;border-radius:50%;background:#EF5350}
+.dot.on{background:#9ECE6A}
+.big{display:flex;width:100%;align-items:center;justify-content:center;gap:10px;height:92px;
+  border-radius:20px;background:#1781FF;color:#fff;font-size:23px;font-weight:700;
+  margin-bottom:14px;cursor:pointer;box-shadow:0 8px 24px rgba(23,129,255,.28)}
+.big.alt{background:#1D2030;border:1px solid #2A3040;color:#DCE6FF;box-shadow:none;height:80px;font-size:20px}
+.big:active{transform:scale(.985)}
+#log{margin-top:8px;font-size:14px;color:#8B93A7;min-height:22px}
+.list{margin-top:14px}
+.item{display:flex;align-items:center;gap:12px;background:#171926;border:1px solid #262A3A;
+  border-radius:14px;padding:10px;margin-top:10px;font-size:13px}
+.item img{width:56px;height:56px;object-fit:cover;border-radius:10px;background:#0b0c11}
+.item .nm{color:#C9D2E6;word-break:break-all}
+.item .ok{color:#9ECE6A;font-size:12px}
 </style></head><body>
-<h1>拍照上传到电脑</h1>
-<p class=sub>拍完自动传到电脑的「拍照导入」里，不用数据线</p>
+<h1>池鱼拍照</h1>
+<p class=sub>拍完直接出现在电脑的「拍照导入」里</p>
+<div class=status><span class=dot id=dot></span><span id=st>正在连接电脑…</span></div>
 <label class=big>📷 拍照<input id=f1 type=file accept="image/*" capture=environment hidden></label>
-<label class=big alt>🖼 从相册选（可多选）<input id=f2 type=file accept="image/*" multiple hidden></label>
+<label class="big alt">🖼 从相册选（可多选）<input id=f2 type=file accept="image/*" multiple hidden></label>
 <div id=log></div>
+<div class=list id=list></div>
 <script>
 const log = document.getElementById('log');
+const dot = document.getElementById('dot');
+const st = document.getElementById('st');
+const list = document.getElementById('list');
 let sent = 0;
+
+function setStatus(ok, txt) {
+  dot.className = 'dot' + (ok ? ' on' : '');
+  st.textContent = txt;
+}
+(async () => {
+  try {
+    const r = await fetch('/api/state', { cache: 'no-store' });
+    const j = await r.json();
+    setStatus(true, '已连接电脑 · 电脑里有 ' + j.total + ' 道错题');
+  } catch (e) {
+    setStatus(false, '没连上电脑（检查是否同一 Wi-Fi）');
+  }
+})();
+
 async function upload(files) {
   for (const f of files) {
-    if (!f.type.startsWith('image/')) continue;
-    log.textContent = '正在上传 ' + f.name + ' …';
+    if (!f.type || f.type.indexOf('image/') !== 0) continue;
+    log.textContent = '⏳ 正在传 ' + f.name + ' …';
     try {
-      const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name) + '&src=phone', { method:'POST', body:f });
+      const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name) + '&src=phone',
+                           { method: 'POST', body: f });
       const j = await r.json();
       if (j.ok) {
         sent++;
+        log.textContent = '✅ 已传 ' + sent + ' 张，回电脑看';
         const d = document.createElement('div');
         d.className = 'item';
-        d.innerHTML = '<img src="' + j.url + '"><span>已上传：' + f.name + '</span>';
-        log.textContent = '✅ 已传 ' + sent + ' 张，回电脑的「拍照导入」里看';
-        document.body.appendChild(d);
-      } else { log.textContent = '❌ 上传失败'; }
-    } catch (e) { log.textContent = '❌ 连不上电脑：' + e; }
+        d.innerHTML = '<img src="' + j.url + '"><div><div class=nm>' +
+          (f.name || '照片') + '</div><div class=ok>已发送到电脑</div></div>';
+        list.insertBefore(d, list.firstChild);
+        try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+      } else {
+        log.textContent = '❌ 上传失败：' + (j.error || '');
+      }
+    } catch (e) {
+      log.textContent = '❌ 连不上电脑：' + e;
+      setStatus(false, '连接中断');
+    }
   }
 }
 for (const id of ['f1','f2']) {
@@ -326,6 +365,39 @@ for (const id of ['f1','f2']) {
   el.onchange = () => { if (el.files && el.files.length) upload(el.files); el.value = ''; };
 }
 </script></body></html>"""
+
+PHONE_MANIFEST = """{
+  "name": "池鱼拍照",
+  "short_name": "池鱼拍照",
+  "start_url": "/phone",
+  "display": "standalone",
+  "background_color": "#0F1017",
+  "theme_color": "#0F1017",
+  "icons": [
+    { "src": "/phone/icon.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/phone/icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}"""
+
+
+def _phone_icon_png():
+    """生成一个 192 的圆形相机图标（蓝底白相机）。"""
+    try:
+        from PIL import Image, ImageDraw
+        im = Image.new("RGBA", (192, 192), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.ellipse((0, 0, 191, 191), fill=(23, 129, 255, 255))
+        d.rounded_rectangle((48, 68, 144, 132), radius=12, fill=(255, 255, 255, 255))
+        d.rounded_rectangle((78, 54, 114, 74), radius=6, fill=(255, 255, 255, 255))
+        d.ellipse((80, 84, 112, 116), fill=(23, 129, 255, 255))
+        d.ellipse((86, 90, 106, 110), fill=(255, 255, 255, 255))
+        import io as _io
+        buf = _io.BytesIO()
+        im.save(buf, format="PNG")
+        return buf.getvalue()
+    except BaseException:
+        return b""
+
 
 
 def _pending_images():
@@ -459,6 +531,10 @@ class H(BaseHTTPRequestHandler):
                 self._send(lan_sync.build_zip(DATA_DIR) if lan_sync else b"", "application/zip")
             elif p in ("/phone", "/phone/"):
                 self._send(PHONE_HTML, "text/html; charset=utf-8")
+            elif p == "/phone/manifest.json":
+                self._send(PHONE_MANIFEST, "application/manifest+json; charset=utf-8")
+            elif p == "/phone/icon.png":
+                self._send(_phone_icon_png(), "image/png")
             elif p == "/api/pending":
                 self._json({"files": _pending_images()})
             elif p == "/qr.png":
