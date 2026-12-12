@@ -226,6 +226,12 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
 .card .blank { border:0.3mm dashed #ccc; height:%(blank)smm; border-radius:2mm; margin-top:2mm; }
 .foot { position:absolute; bottom:3mm; left:%(ml)smm; right:%(mr)smm;
         display:flex; justify-content:space-between; font-size:8pt; color:#777; }
+.corner { position:absolute; right:%(mr)smm; top:2.2mm; border:0.35mm solid #999;
+          border-radius:1.4mm; padding:0.5mm 2.2mm; font-size:8.5pt; font-weight:bold;
+          color:#333; letter-spacing:0.5mm; }
+.wm { position:absolute; left:50%%; top:50%%; transform:translate(-50%%,-50%%) rotate(-17deg);
+      font-size:66pt; font-weight:bold; color:rgba(0,0,0,0.045); white-space:nowrap;
+      letter-spacing:4mm; }
 .grip { position:absolute; left:0; right:0; bottom:0; height:5mm; cursor:ns-resize;
         background:linear-gradient(180deg,rgba(122,162,247,0),rgba(122,162,247,.28));
         border-radius:0 0 2.5mm 2.5mm; text-align:center; font-size:7pt; color:#3b5bdb;
@@ -259,6 +265,8 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False)
         total = len(pgs)
         for pi, chunk in enumerate(pgs, 1):
             out.append("<div class='page'>")
+            out.append("<div class='corner'>%s</div>" % esc(subj))
+            out.append("<div class='wm'>%s</div>" % esc(subj))
             out.append("<div class='head'><b>%s · %s</b><span>第 %d / %d 页</span></div>"
                        % (esc(subj), mode_name, pi, total))
             for e in chunk:
@@ -267,8 +275,9 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False)
                 eid = str(e.get("_eid") or "")
                 out.append("<div class='card' data-eid='%s' style='min-height:%.1fmm'>"
                            % (esc(eid), minh))
-                out.append("<div class='no'>%03d <span style='color:#666;font-weight:normal;font-size:9pt'>%s</span></div>"
-                           % (no, esc(e.get("subject") or "")))
+                label = e.get("code") or ("%03d" % no)
+                out.append("<div class='no'>%s <span style='color:#666;font-weight:normal;font-size:9pt'>%s</span></div>"
+                           % (esc(label), esc(e.get("subject") or "")))
                 out.append("<div class='q'>%s</div>" % _fmt_multiline(title_of(e)))
                 for u in (e.get("_img_urls") or [])[:3]:
                     out.append("<img class='qimg' src='%s'>" % u)
@@ -286,9 +295,9 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False)
                 if interactive:
                     out.append("<div class='grip' title='拖动调整这道题的高度'>⇕ 拖动调高</div>")
                 out.append("</div>")
-            out.append("<div class='foot'><span>%s · %s 第 %d/%d 页</span>"
+            out.append("<div class='foot'><span>%s · %s</span>"
                        "<span>第 %d / %d 页</span></div>"
-                       % (esc(subj), mode_name, pi, total, pi, total))
+                       % (esc(subj), mode_name, pi, total))
             out.append("</div>")
     if not groups:
         out.append("<div class='page'><div class='head'><b>%s</b></div>"

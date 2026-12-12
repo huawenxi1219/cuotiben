@@ -238,6 +238,8 @@ def _opts(q):
     rows.sort(key=lambda e: e.get("timestamp") or 0)
     for e in rows:
         e["_eid"] = _key(e)
+        if not e.get("code"):
+            e["code"] = _make_code(e.get("subject"), e.get("no") or 0)
     return rows, mode, per_page, bind, subject
 
 
