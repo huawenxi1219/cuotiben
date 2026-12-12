@@ -617,13 +617,17 @@ async function pollPending() {
       renderThumbs();
       const tip = document.getElementById('importTip');
       if (tip) tip.textContent = '📥 手机传过来 ' + pending.length + ' 张';
+      const v = document.getElementById('view-import');
+      const onImport = v && v.classList.contains('active');
+      if (!onImport) {
+        toast('📥 手机传来照片，点左边「拍照导入」查看');
+        const nav = document.querySelector('.nav-item[data-view="import"]');
+        if (nav) nav.style.boxShadow = 'inset 0 0 0 1px rgba(158,206,106,.8)';
+      }
     }
   } catch (e) {}
 }
-setInterval(() => {
-  const v = document.getElementById('view-import');
-  if (v && v.classList.contains('active')) { initPhoneUrl(); pollPending(); }
-}, 3000);
+setInterval(() => { pollPending(); }, 3000);
 
 async function saveImport() {
   const tip = document.getElementById('importTip');

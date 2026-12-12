@@ -287,30 +287,42 @@ PHONE_HTML = """<!doctype html><html lang=zh><head><meta charset=utf-8>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{overflow-x:hidden}
 body{margin:0;background:#0F1017;color:#E8EBF5;font:16px/1.6 -apple-system,"Microsoft YaHei",sans-serif;
-  padding:16px;min-height:100vh;max-width:100%}
-h1{font-size:22px;margin:4px 0 2px}
-p.sub{color:#8B93A7;font-size:13px;margin:0 0 16px}
-.status{display:flex;align-items:center;gap:8px;font-size:13px;color:#8B93A7;margin-bottom:16px}
+  padding:14px;min-height:100vh;max-width:100%}
+h1{font-size:20px;margin:2px 0 2px}
+.status{display:flex;align-items:center;gap:8px;font-size:13px;color:#8B93A7;margin-bottom:12px}
 .dot{width:9px;height:9px;border-radius:50%;background:#EF5350}
 .dot.on{background:#9ECE6A}
-.big{display:flex;width:100%;align-items:center;justify-content:center;gap:10px;height:92px;
+#liveBox{display:none}
+video{width:100%;border-radius:16px;background:#000;max-height:56vh;object-fit:cover}
+.shutter{display:flex;width:100%;align-items:center;justify-content:center;gap:10px;height:80px;
+  border-radius:18px;background:#1781FF;color:#fff;font-size:22px;font-weight:700;margin-top:12px;
+  border:0;font-family:inherit;cursor:pointer;box-shadow:0 8px 24px rgba(23,129,255,.3)}
+.shutter:active{transform:scale(.985)}
+.big{display:flex;width:100%;max-width:100%;align-items:center;justify-content:center;gap:10px;height:92px;
   border-radius:20px;background:#1781FF;color:#fff;font-size:23px;font-weight:700;
   margin-bottom:14px;cursor:pointer;box-shadow:0 8px 24px rgba(23,129,255,.28)}
 .big.alt{background:#1D2030;border:1px solid #2A3040;color:#DCE6FF;box-shadow:none;height:80px;font-size:20px}
 .big:active{transform:scale(.985)}
-#log{margin-top:8px;font-size:14px;color:#8B93A7;min-height:22px}
-.list{margin-top:14px}
+#log{margin-top:10px;font-size:14px;color:#8B93A7;min-height:22px}
+.list{margin-top:10px}
 .item{display:flex;align-items:center;gap:12px;background:#171926;border:1px solid #262A3A;
-  border-radius:14px;padding:10px;margin-top:10px;font-size:13px}
-.item img{width:56px;height:56px;object-fit:cover;border-radius:10px;background:#0b0c11}
+  border-radius:14px;padding:9px;margin-top:9px;font-size:13px}
+.item img{width:52px;height:52px;object-fit:cover;border-radius:10px;background:#0b0c11}
 .item .nm{color:#C9D2E6;word-break:break-all}
 .item .ok{color:#9ECE6A;font-size:12px}
 </style></head><body>
 <h1>池鱼拍照</h1>
-<p class=sub>拍完直接出现在电脑的「拍照导入」里</p>
 <div class=status><span class=dot id=dot></span><span id=st>正在连接电脑…</span></div>
-<label class=big>📷 拍照<input id=f1 type=file accept="image/*" capture=environment hidden></label>
-<label class="big alt">🖼 从相册选（可多选）<input id=f2 type=file accept="image/*" multiple hidden></label>
+
+<div id="liveBox">
+  <video id=live playsinline autoplay muted></video>
+  <button class=shutter id=shutter>📷 拍一张（可连拍）</button>
+</div>
+<div id="fallbackBox">
+  <label class=big>📷 拍照<input id=f1 type=file accept="image/*" capture=environment hidden></label>
+  <label class="big alt">🖼 从相册选（可多选）<input id=f2 type=file accept="image/*" multiple hidden></label>
+</div>
+
 <div id=log></div>
 <div class=list id=list></div>
 <script>
@@ -329,42 +341,95 @@ function setStatus(ok, txt) {
     const r = await fetch('/api/state', { cache: 'no-store' });
     const j = await r.json();
     setStatus(true, '已连接电脑 · 电脑里有 ' + j.total + ' 道错题');
+  } catch (e) { setStatus(false, '没连上电脑（检查是否同一 Wi-Fi）'); }
+})();
+
+async function sendBlob(blob, name) {
+  log.textContent = '⏳ 正在传…';
+  try {
+    const r = await fetch('/api/upload?name=' + encodeURIComponent(name) + '&src=phone',
+                         { method: 'POST', body: blob });
+    const j = await r.json();
+    if (j.ok) {
+      sent++;
+      log.textContent = '✅ 已传 ' + sent + ' 张，电脑上已收到';
+      const d = document.createElement('div');
+      d.className = 'item';
+      d.innerHTML = '<img src="' + j.url + '"><div><div class=nm>' + name +
+        '</div><div class=ok>已发送到电脑</div></div>';
+      list.insertBefore(d, list.firstChild);
+      try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+    } else { log.textContent = '❌ 上传失败'; }
+  } catch (e) { log.textContent = '❌ 连不上电脑：' + e; setStatus(false, '连接中断'); }
+}
+
+// 实时相机（能连拍）；不支持就退回系统相机
+(async () => {
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no media');
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false
+    });
+    const v = document.getElementById('live');
+    v.srcObject = stream;
+    await v.play();
+    document.getElementById('liveBox').style.display = 'block';
+    document.getElementById('fallbackBox').style.display = 'none';
   } catch (e) {
-    setStatus(false, '没连上电脑（检查是否同一 Wi-Fi）');
+    /* 保留系统相机兜底 */
   }
 })();
 
-async function upload(files) {
-  for (const f of files) {
-    if (!f.type || f.type.indexOf('image/') !== 0) continue;
-    log.textContent = '⏳ 正在传 ' + f.name + ' …';
-    try {
-      const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name) + '&src=phone',
-                           { method: 'POST', body: f });
-      const j = await r.json();
-      if (j.ok) {
-        sent++;
-        log.textContent = '✅ 已传 ' + sent + ' 张，回电脑看';
-        const d = document.createElement('div');
-        d.className = 'item';
-        d.innerHTML = '<img src="' + j.url + '"><div><div class=nm>' +
-          (f.name || '照片') + '</div><div class=ok>已发送到电脑</div></div>';
-        list.insertBefore(d, list.firstChild);
-        try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
-      } else {
-        log.textContent = '❌ 上传失败：' + (j.error || '');
-      }
-    } catch (e) {
-      log.textContent = '❌ 连不上电脑：' + e;
-      setStatus(false, '连接中断');
-    }
-  }
-}
-for (const id of ['f1','f2']) {
-  const el = document.getElementById(id);
-  el.onchange = () => { if (el.files && el.files.length) upload(el.files); el.value = ''; };
-}
+document.getElementById('shutter').onclick = () => {
+  const v = document.getElementById('live');
+  if (!v.videoWidth) return;
+  const c = document.createElement('canvas');
+  c.width = v.videoWidth;
+  c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  c.toBlob((b) => sendBlob(b, 'shot_' + Date.now() + '.jpg'), 'image/jpeg', 0.88);
+};
+
+const f1 = document.getElementById('f1');
+const f2 = document.getElementById('f2');
+f1.onchange = () => { if (f1.files && f1.files.length) sendBlob(f1.files[0], f1.files[0].name); f1.value = ''; };
+f2.onchange = () => {
+  for (const f of (f2.files || [])) sendBlob(f, f.name);
+  f2.value = '';
+};
 </script></body></html>"""
+
+PHONE_MANIFEST = """{
+  "name": "池鱼拍照",
+  "short_name": "池鱼拍照",
+  "start_url": "/phone",
+  "display": "standalone",
+  "background_color": "#0F1017",
+  "theme_color": "#0F1017",
+  "icons": [
+    { "src": "/phone/icon.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/phone/icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}"""
+
+
+def _phone_icon_png():
+    try:
+        from PIL import Image, ImageDraw
+        im = Image.new("RGBA", (192, 192), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.ellipse((0, 0, 191, 191), fill=(23, 129, 255, 255))
+        d.rounded_rectangle((48, 68, 144, 132), radius=12, fill=(255, 255, 255, 255))
+        d.rounded_rectangle((78, 54, 114, 74), radius=6, fill=(255, 255, 255, 255))
+        d.ellipse((80, 84, 112, 116), fill=(23, 129, 255, 255))
+        d.ellipse((86, 90, 106, 110), fill=(255, 255, 255, 255))
+        import io as _io
+        buf = _io.BytesIO()
+        im.save(buf, format="PNG")
+        return buf.getvalue()
+    except BaseException:
+        return b""
+
 
 PHONE_MANIFEST = """{
   "name": "池鱼拍照",
