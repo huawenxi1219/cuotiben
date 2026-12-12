@@ -11055,7 +11055,8 @@ def main(page: ft.Page):
             ], spacing=8, wrap=True)
 
 
-            _lan_host_input = ft.TextField(label="电脑 IP（留空自动查找）", width=200, dense=True)
+            _lan_host_input = ft.TextField(label="电脑 IP（自动连不上才填）", width=200, dense=True,
+                                           visible=False)
             _lan_auto_sw = ft.Switch(label="打开 App 自动和电脑同步（无感）",
                                      value=bool(load_ai_config().get("auto_sync", True)))
 
@@ -11107,7 +11108,14 @@ def main(page: ft.Page):
                 page.update()
 
                 def _job():
+                    my_ip = ""
+                    try:
+                        my_ip = lan_sync.lan_ip() or ""
+                    except BaseException:
+                        my_ip = ""
                     last_err = ""
+                    tried = ""
+                    via = ""
                     for attempt in (1, 2):
                         try:
                             h = host
@@ -11119,12 +11127,16 @@ def main(page: ft.Page):
                                     pass
                                 d = lan_sync.discover(lan_sync.LAN_PORT, DATA_DIR)
                                 h = d.get("host") or ""
+                                via = d.get("via") or ""
                             if not h:
                                 last_err = "没找到电脑"
                                 if attempt == 1:
                                     continue
                                 break
-                            r = lan_sync.sync_both(h, lan_sync.LAN_PORT, DATA_DIR)
+                            tried = h
+                            _lan_status.value = "🔗 正在同步（电脑 %s）…" % h
+                            page.update()
+                            r = lan_sync.sync_both(h, lan_sync.LAN_PORT, DATA_DIR, 12)
                             try:
                                 lan_sync.save_host(DATA_DIR, h)
                             except BaseException:
@@ -11132,16 +11144,25 @@ def main(page: ft.Page):
                             _lan_status.value = ("✅ 已同步：从电脑拿到 %d 条，本地共 %d 条"
                                                  % (r["pulled"]["added"], r["pulled"]["total"]))
                             _lan_status.color = "#81C784"
+                            try:
+                                _lan_host_input.visible = False
+                            except BaseException:
+                                pass
                             page.update()
                             return
                         except Exception as ex:
-                            last_err = str(ex)[:60]
+                            last_err = str(ex)[:70]
                             if attempt == 1:
                                 time.sleep(1.0)
-                    _lan_status.value = ("❌ 没连上电脑（%s）\n"
-                                         "检查：①电脑开着 ②同一个 Wi-Fi ③电脑防火墙允许" % last_err)
+                    _lan_status.value = ("❌ 没连上电脑\n"
+                                         "手机 IP：%s\n"
+                                         "尝试电脑：%s（%s）\n"
+                                         "错误：%s\n"
+                                         "检查：①电脑开着 ②同一个 Wi-Fi ③电脑防火墙"
+                                         % (my_ip or "未知", tried or "—", via or "—", last_err))
                     _lan_status.color = "#EF5350"
                     try:
+                        _lan_host_input.visible = True
                         page.update()
                     except BaseException:
                         pass
