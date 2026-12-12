@@ -454,7 +454,7 @@ def _ai_ocr(fn, subject_hint=""):
                 {"type": "text", "text": prompt},
             ],
         }],
-        "max_tokens": 900,
+        "max_tokens": 2000,
     }
     try:
         req = urllib.request.Request(

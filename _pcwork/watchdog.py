@@ -93,7 +93,75 @@ def backup_once():
         return None
 
 
+
+
+def cleanup_images(days=3):
+    """删除「上传了但从没保存成错题」且超过 N 天的孤儿图片。"""
+    try:
+        import glob as _glob
+        import json as _json
+        ep = os.path.join(DATA, "errors.jsonl")
+        used = set()
+        if os.path.exists(ep):
+            with io.open(ep, encoding="utf-8-sig") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        e = _json.loads(line)
+                    except BaseException:
+                        continue
+                    for im in (e.get("images") or []):
+                        if isinstance(im, str):
+                            used.add(im)
+        d = os.path.join(DATA, "images")
+        if not os.path.isdir(d):
+            return 0
+        n = 0
+        for fp in _glob.glob(os.path.join(d, "*")):
+            fn = os.path.basename(fp)
+            if fn in used:
+                continue
+            try:
+                if time.time() - os.path.getmtime(fp) > days * 86400:
+                    os.remove(fp)
+                    n += 1
+            except BaseException:
+                pass
+        if n:
+            log("清理孤儿图片 %d 张" % n)
+        return n
+    except BaseException:
+        return 0
+
+
+
+
+_LOCK_SOCK = None
+
+
+def acquire_lock():
+    """单实例：绑定本地 8768 成功 = 我是唯一守护。"""
+    global _LOCK_SOCK
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        # Windows 上必须用 EXCLUSIVEADDRUSE，SO_REUSEADDR 会允许多个进程绑同一端口
+        try:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        except BaseException:
+            pass
+        s.bind(("127.0.0.1", 8768))
+        s.listen(1)
+        _LOCK_SOCK = s
+        return True
+    except BaseException:
+        return False
+
+
 def main():
+    if not acquire_lock():
+        return          # 已有守护在跑，直接退出
     log("守护启动")
     while True:
         try:
@@ -101,6 +169,7 @@ def main():
                 start_server()
                 time.sleep(8)
             backup_once()
+            cleanup_images()
         except BaseException as e:
             log("循环异常 %s" % e)
         time.sleep(300)
