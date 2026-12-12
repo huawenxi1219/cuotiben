@@ -42,7 +42,7 @@ def _errs():
     p = os.path.join(DATA_DIR, "errors.jsonl")
     if not os.path.exists(p):
         return rows
-    with io.open(p, encoding="utf-8") as f:
+    with io.open(p, encoding="utf-8-sig") as f:
         for line in f:
             line = line.strip()
             if not line:
