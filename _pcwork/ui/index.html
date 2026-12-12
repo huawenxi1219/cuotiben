@@ -320,8 +320,8 @@ tr.row:hover td{background:var(--panel2)}
       </div>
       <div class="preview-wrap">
         <div class="preview-bar">
-          <span>A4 实时预览</span>
-          <span id="previewInfo">—</span>
+          <span>A4 · 210 × 297 mm · 单面打印</span>
+          <span id="paperInfo" style="color:#7AA2F7">装订边 20mm</span>
         </div>
         <iframe id="previewFrame" src="/preview"></iframe>
       </div>
@@ -375,6 +375,15 @@ tr.row:hover td{background:var(--panel2)}
     <div class="field"><label>错因（当时卡在哪）</label><textarea id="m_mistake"></textarea></div>
     <div class="field"><label>我的理解（对自己讲的话）</label><textarea id="m_idea"></textarea></div>
     <div class="field"><label>标准答案 / 解题过程</label><textarea id="m_answer"></textarea></div>
+    <div class="field"><label>打印选项</label>
+      <div class="toolbar" style="margin:0;gap:14px">
+        <label style="font-size:13px"><input type="checkbox" id="m_show_mistake" checked> 打印错因</label>
+        <label style="font-size:13px"><input type="checkbox" id="m_show_idea" checked> 打印我的理解</label>
+        <label style="font-size:13px"><input type="checkbox" id="m_show_answer" checked> 打印答案</label>
+        <label style="font-size:13px"><input type="checkbox" id="m_cols2"> 双栏排版</label>
+        <label style="font-size:13px"><input type="checkbox" id="m_half"> 半宽（两题并排）</label>
+      </div>
+    </div>
     <div class="actions">
       <button class="btn danger" onclick="deleteCur()">删除</button>
       <button class="btn" onclick="closeModal()">取消</button>
@@ -487,6 +496,12 @@ function openEdit(id) {
   $('m_mistake').value = e.mistake || '';
   $('m_idea').value = e.idea || '';
   $('m_answer').value = e.answer || '';
+  const hide = e.hide || [];
+  $('m_show_mistake').checked = hide.indexOf('mistake') < 0;
+  $('m_show_idea').checked = hide.indexOf('idea') < 0;
+  $('m_show_answer').checked = hide.indexOf('answer') < 0;
+  $('m_cols2').checked = (e.cols === 2);
+  $('m_half').checked = (e.wide === 'half') || (e.block_w > 0 && e.block_w < 120);
   const box = $('m_imgs');
   box.innerHTML = (e.imgs || []).map(u => `<img src="${u}">`).join('');
   const _at = $('m_aitip'); if (_at) _at.textContent = '';
@@ -530,6 +545,18 @@ async function saveCur() {
     idea: $('m_idea').value,
     answer: $('m_answer').value,
   };
+  const hide = [];
+  if (!$('m_show_mistake').checked) hide.push('mistake');
+  if (!$('m_show_idea').checked) hide.push('idea');
+  if (!$('m_show_answer').checked) hide.push('answer');
+  await fetch('/api/block', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      id: curId, hide,
+      cols: $('m_cols2').checked ? 2 : 1,
+      w: $('m_half').checked ? -1 : 0
+    })
+  });
   await fetch('/api/update', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id: curId, fields })
@@ -799,6 +826,42 @@ $('onlyUnprinted').onclick = () => {
 };
 $('mask').onclick = (e) => { if (e.target.id === 'mask') closeModal(); };
 
+// ===== 排版设置记忆 =====
+const PREF_KEY = 'cuoti_prefs_v1';
+function loadPrefs() {
+  try {
+    const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
+    if (p.mode) $('p_mode').value = p.mode;
+    if (p.per) $('p_per').value = p.per;
+    if (p.bind) $('p_bind').value = p.bind;
+    if (typeof p.unprinted === 'boolean') $('p_unprinted').checked = p.unprinted;
+    if (typeof p.mark === 'boolean' && $('p_mark')) $('p_mark').checked = p.mark;
+  } catch (e) {}
+  updatePaperInfo();
+}
+function savePrefs() {
+  try {
+    localStorage.setItem(PREF_KEY, JSON.stringify({
+      mode: $('p_mode').value,
+      per: $('p_per').value,
+      bind: $('p_bind').value,
+      unprinted: $('p_unprinted').checked,
+      mark: $('p_mark') ? $('p_mark').checked : true
+    }));
+  } catch (e) {}
+  updatePaperInfo();
+}
+function updatePaperInfo() {
+  const el = document.getElementById('paperInfo');
+  if (el) el.textContent = '装订边 ' + $('p_bind').value + 'mm · 每页 ' +
+    ($('p_per').value === '0' ? '自动' : $('p_per').value + ' 题');
+}
+['p_mode','p_per','p_bind','p_unprinted','p_mark'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('change', () => { savePrefs(); refreshPreview(); });
+});
+
+loadPrefs();
 loadState();
 loadNotes();
 setInterval(() => { if (document.querySelector('.nav-item.active').dataset.view === 'errors') loadState(); }, 15000);

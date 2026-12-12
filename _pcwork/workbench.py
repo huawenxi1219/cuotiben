@@ -104,93 +104,139 @@ def measure_lines(text, font, max_w_px):
 
 # ---------- 排版 ----------
 class Layout:
-    def __init__(self, bind_mm=20, mode="remind", per_page=4):
+    def __init__(self, bind_mm=20, mode="remind", per_page=0):
         self.bind = bind_mm
         self.mode = mode
-        self.per_page = per_page
+        self.per_page = per_page or 0
         # 页边距（mm）
         self.ml = bind_mm
-        self.mr = 12.0
-        self.mt = 12.0
-        self.mb = 10.0
+        self.mr = 10.0
+        self.mt = 10.0
+        self.mb = 9.0
         self.content_w = A4_W - self.ml - self.mr
         self.card_pad = 3.0
-        self.text_w = self.content_w - self.card_pad * 2 - 2  # 减边框
+        self.text_w = self.content_w - self.card_pad * 2 - 2
         # 字号（px）
-        self.q_px = 14          # 10.5pt
-        self.meta_px = 12       # 9pt
-        self.no_px = 16
+        self.q_px = 14
+        self.meta_px = 12
         # 行高（mm）
         self.q_lh = 5.6
         self.meta_lh = 4.6
-        self.no_h = 7.0
-        self.card_gap = 3.0
-        # 可用高度
-        self.top_h = 11.0       # 页眉
-        self.foot_h = 7.0
+        self.no_h = 6.2
+        self.card_gap = 2.5
+        # 页眉 / 页脚
+        self.top_h = 8.0
+        self.foot_h = 6.0
         self.avail_h = A4_H - self.mt - self.mb - self.top_h - self.foot_h
+        # 栅格（mm）：吸附步长
+        self.grid = 2.5
 
-    def _lines(self, text, px, bold=False):
-        f = _font(px, bold)
-        return measure_lines(text, f, self.text_w * MM2PX)
+    # ---------- 文本 ----------
+    def _lines_for(self, text, px, width_mm):
+        f = _font(px, False)
+        return measure_lines(text, f, max(10.0, width_mm) * MM2PX)
 
-    def card_height(self, e):
-        h = self.card_pad * 2 + self.no_h
-        h += self._lines(title_of(e), self.q_px) * self.q_lh
-        if self.mode in ("remind", "answer"):
-            for val in (e.get("mistake"), e.get("idea"),
-                        e.get("answer") if self.mode == "answer" else None):
-                if val and str(val).strip():
-                    h += self.meta_lh + self._lines(val, self.meta_px) * self.meta_lh + 1.0
-        if self.mode == "question":
-            h += 70.0          # 留白区
-        return h + self.card_gap
+    def _ctext_w(self, width_mm):
+        """块内可用于文字的宽度。"""
+        return width_mm - self.card_pad * 2 - 2
 
-    def card_h_for(self, e, n):
-        """单题自定义高度优先，否则用整页均分高度。"""
+    # ---------- 尺寸 ----------
+    def block_w(self, e):
+        cw = e.get("block_w")
         try:
-            v = float(e.get("card_h") or 0)
+            v = float(cw)
             if v >= 20:
-                return min(v, 250.0)
+                return min(v, self.content_w)
         except BaseException:
             pass
-        return self.card_min_h(n)
+        if e.get("wide") == "half":
+            return (self.content_w - self.card_gap) / 2.0
+        return self.content_w
 
-    def card_min_h(self, n):
-        """一页放 n 张卡时，每张至少多高（mm），用来把页面撑满。"""
-        if n <= 0:
-            return 0.0
-        h = (self.avail_h - (n - 1) * self.card_gap) / n
-        return max(20.0, min(h, 150.0))
+    def content_h(self, e, width_mm=None):
+        """按内容估算高度（mm），不含卡片内边距。"""
+        tw = self._ctext_w(width_mm if width_mm else self.content_w)
+        h = self.no_h
+        h += self._lines_for(title_of(e), self.q_px, tw) * self.q_lh
+        if e.get("images"):
+            h += 62.0     # 预留照片区
+        hide = set(e.get("hide") or [])
+        if self.mode in ("remind", "answer"):
+            for key, lab in (("mistake", "错因"), ("idea", "我的理解"), ("answer", "答案")):
+                if self.mode == "remind" and key == "answer":
+                    continue
+                if key in hide:
+                    continue
+                v = e.get(key)
+                if v and str(v).strip():
+                    # 小标题一行 + 间距 + 正文行数
+                    h += 1.6 + self.meta_lh + self._lines_for(str(v), self.meta_px, tw) * self.meta_lh
+        if self.mode == "question":
+            h += 55.0
+        return h + 2.0
+
+    def block_h(self, e, width_mm=None):
+        """最终高度：用户拖过就用拖的，否则按内容 + 内边距。"""
+        try:
+            v = float(e.get("block_h") or 0)
+            if v >= 15:
+                return min(v, self.avail_h)
+        except BaseException:
+            pass
+        return self.content_h(e, width_mm) + self.card_pad * 2 + 1.0
+
+    # ---------- 拼图式排版 ----------
+    def pack(self, errors):
+        """把题目按宽/窄块流式摆进页面，返回 [ [ {e,x,y,w,h} ] , ... ]"""
+        pages = []
+        page = []
+        x = 0.0
+        y = 0.0
+        row_h = 0.0
+        W = self.content_w
+        H = self.avail_h
+        g = self.card_gap
+        cnt = 0
+
+        def new_page():
+            nonlocal page, x, y, row_h, cnt
+            if page:
+                pages.append(page)
+            page = []
+            x = 0.0
+            y = 0.0
+            row_h = 0.0
+            cnt = 0
+
+        for e in errors:
+            bw = self.block_w(e)
+            bh = self.block_h(e, bw)
+            # 每页题数限制
+            if self.per_page and cnt >= self.per_page:
+                new_page()
+            # 放不下这一行 → 换行
+            if x > 0 and x + bw > W + 0.01:
+                x = 0.0
+                y += row_h + g
+                row_h = 0.0
+            # 当前页放不下 → 换页
+            if y + bh > H + 0.01:
+                new_page()
+            page.append({"e": e, "x": x, "y": y, "w": bw, "h": bh})
+            cnt += 1
+            x += bw + g
+            row_h = max(row_h, bh)
+            if abs(x - (W + g)) < 0.01:
+                x = 0.0
+                y += row_h + g
+                row_h = 0.0
+        if page:
+            pages.append(page)
+        return pages or [[]]
 
     def pages(self, errors):
-        """返回 [[err,...], ...]"""
-        cap = self.avail_h
-        if self.per_page and self.per_page > 0:
-            # 每页固定题数：按题数切，同时高度不够也切
-            out, cur, used = [], [], 0.0
-            for e in errors:
-                h = self.card_height(e)
-                if cur and (len(cur) >= self.per_page or used + h > cap):
-                    out.append(cur)
-                    cur, used = [], 0.0
-                cur.append(e)
-                used += h
-            if cur:
-                out.append(cur)
-            return out
-        # 自动分页
-        out, cur, used = [], [], 0.0
-        for e in errors:
-            h = self.card_height(e)
-            if cur and used + h > cap:
-                out.append(cur)
-                cur, used = [], 0.0
-            cur.append(e)
-            used += h
-        if cur:
-            out.append(cur)
-        return out or [[]]
+        """兼容旧接口：返回 [[err,...], ...]"""
+        return [[b["e"] for b in pg] for pg in self.pack(errors)]
 
 
 def esc(s):
@@ -216,8 +262,9 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
         border-bottom: 0.4mm solid #999; padding-bottom:1.5mm; margin-bottom:3mm;
         font-size:9pt; color:#444; }
 .head b { font-size:13pt; color:#000; }
-.card { border:0.35mm solid #999; border-radius:2.5mm; padding:%(pad)smm;
-        margin-bottom:%(gap)smm; overflow:hidden; }
+.card { position:absolute; border:0.35mm solid #999; border-radius:2.5mm;
+        padding:%(pad)smm; overflow:hidden; background:#fff; }
+.body.cols2 { column-count:2; column-gap:5mm; }
 .card .no { color:#a33; font-weight:bold; font-size:11pt; }
 .card .qimg { max-width: 100%%; max-height: 88mm; display: block; margin: 1.5mm 0; border-radius: 1mm; }
 .q { font-size:10.5pt; line-height:1.55; margin-top:1mm; }
@@ -232,16 +279,51 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
 .wm { position:absolute; left:50%%; top:50%%; transform:translate(-50%%,-50%%) rotate(-17deg);
       font-size:66pt; font-weight:bold; color:rgba(0,0,0,0.045); white-space:nowrap;
       letter-spacing:4mm; }
-.grip { position:absolute; left:0; right:0; bottom:0; height:5mm; cursor:ns-resize;
-        background:linear-gradient(180deg,rgba(122,162,247,0),rgba(122,162,247,.28));
-        border-radius:0 0 2.5mm 2.5mm; text-align:center; font-size:7pt; color:#3b5bdb;
-        line-height:5mm; user-select:none; }
-.card { position:relative; }
+.gripB { position:absolute; left:0; right:0; bottom:0; height:4mm; cursor:ns-resize;
+        background:linear-gradient(180deg,rgba(122,162,247,0),rgba(122,162,247,.32)); }
+.gripR { position:absolute; top:0; bottom:0; right:0; width:4mm; cursor:ew-resize;
+        background:linear-gradient(90deg,rgba(122,162,247,0),rgba(122,162,247,.32)); }
 """
 
 
+def _block_html(e, mode, lay, left, top, wmm, hmm, interactive):
+    hide = set(e.get("hide") or [])
+    tw = lay._ctext_w(wmm)
+    parts = []
+    label = e.get("code") or ("%03d" % eno(e, 0))
+    parts.append("<div class='no'>%s <span style='color:#666;font-weight:normal;font-size:8.5pt'>%s</span></div>"
+                 % (esc(label), esc(e.get("subject") or "")))
+    parts.append("<div class='q'>%s</div>" % _fmt_multiline(title_of(e)))
+    for u in (e.get("_img_urls") or [])[:2]:
+        parts.append("<img class='qimg' src='%s'>" % u)
+    if mode in ("remind", "answer"):
+        for key, lab in (("mistake", "错因"), ("idea", "我的理解"), ("answer", "答案")):
+            if mode == "remind" and key == "answer":
+                continue
+            if key in hide:
+                continue
+            v = e.get(key)
+            if v and str(v).strip():
+                parts.append("<div class='sec'>【%s】</div><div class='val'>%s</div>"
+                             % (lab, _fmt_multiline(v)))
+    if mode == "question":
+        parts.append("<div class='blank'></div>")
+    cols = e.get("cols")
+    inner_cls = "body"
+    style = ""
+    if cols == 2:
+        inner_cls = "body cols2"
+    extra = ""
+    if interactive:
+        extra = ("<div class='grip gripB' title='拖动调高'></div>"
+                 "<div class='grip gripR' title='拖动调宽'></div>")
+    return ("<div class='card' data-eid='%s' style='left:%.1fmm;top:%.1fmm;width:%.1fmm;height:%.1fmm'>"
+            "<div class='%s'>%s</div>%s</div>"
+            % (esc(str(e.get("_eid") or "")), left, top, wmm, hmm,
+               inner_cls, "".join(parts), extra))
+
+
 def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False):
-    # 按学科分组（保持出现顺序）
     groups = []
     seen = {}
     for e in errors:
@@ -253,50 +335,26 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False)
 
     css = CSS % {
         "mt": lay.mt, "mr": lay.mr, "mb": lay.mb, "ml": lay.ml,
-        "pad": lay.card_pad, "gap": lay.card_gap, "blank": 70,
+        "pad": lay.card_pad, "gap": lay.card_gap, "blank": 50,
     }
     out = ["<!doctype html><html><head><meta charset='utf-8'>",
-           "<style>%s</style></head><body>" % css]
-
+           "<style>%s</style></head><body data-cw='%.1f'>" % (css, lay.content_w)]
     mode_name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "错题卡")
 
     for subj, rows in groups:
-        pgs = lay.pages(rows)
-        total = len(pgs)
-        for pi, chunk in enumerate(pgs, 1):
+        pages = lay.pack(rows)
+        total = len(pages)
+        for pi, blocks in enumerate(pages, 1):
             out.append("<div class='page'>")
             out.append("<div class='corner'>%s</div>" % esc(subj))
             out.append("<div class='wm'>%s</div>" % esc(subj))
             out.append("<div class='head'><b>%s · %s</b><span>第 %d / %d 页</span></div>"
                        % (esc(subj), mode_name, pi, total))
-            for e in chunk:
-                no = eno(e, 0)
-                minh = lay.card_h_for(e, len(chunk))
-                eid = str(e.get("_eid") or "")
-                out.append("<div class='card' data-eid='%s' style='min-height:%.1fmm'>"
-                           % (esc(eid), minh))
-                label = e.get("code") or ("%03d" % no)
-                out.append("<div class='no'>%s <span style='color:#666;font-weight:normal;font-size:9pt'>%s</span></div>"
-                           % (esc(label), esc(e.get("subject") or "")))
-                out.append("<div class='q'>%s</div>" % _fmt_multiline(title_of(e)))
-                for u in (e.get("_img_urls") or [])[:3]:
-                    out.append("<img class='qimg' src='%s'>" % u)
-                if mode in ("remind", "answer"):
-                    for lab, key in (("错因", "mistake"), ("我的理解", "idea"),
-                                     ("答案", "answer")):
-                        if mode == "remind" and key == "answer":
-                            continue
-                        v = e.get(key)
-                        if v and str(v).strip():
-                            out.append("<div class='sec'>【%s】</div><div class='val'>%s</div>"
-                                       % (lab, _fmt_multiline(v)))
-                if mode == "question":
-                    out.append("<div class='blank'></div>")
-                if interactive:
-                    out.append("<div class='grip' title='拖动调整这道题的高度'>⇕ 拖动调高</div>")
-                out.append("</div>")
-            out.append("<div class='foot'><span>%s · %s</span>"
-                       "<span>第 %d / %d 页</span></div>"
+            for b in blocks:
+                out.append(_block_html(b["e"], mode, lay, lay.ml + b["x"],
+                                       lay.mt + lay.top_h + b["y"],
+                                       b["w"], b["h"], interactive))
+            out.append("<div class='foot'><span>%s · %s</span><span>第 %d / %d 页</span></div>"
                        % (esc(subj), mode_name, pi, total))
             out.append("</div>")
     if not groups:
@@ -308,40 +366,56 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False)
     return "".join(out)
 
 
-
-
 SCRIPT = """
 <script>
 (function(){
-  var SCALE = 210.0 / 794.0;   // px -> mm（A4 宽 794px 对应 210mm）
+  var SCALE = 210.0 / 794.0;
+  var CW = parseFloat(document.body.dataset.cw || '170');
+  function snap(v, step){ return Math.round(v / step) * step; }
+  function snapW(w){
+    if (Math.abs(w - CW) < 7) return CW;
+    if (Math.abs(w - CW / 2) < 6) return (CW - 2.5) / 2;
+    if (Math.abs(w - CW / 3) < 6) return (CW - 5) / 3;
+    return snap(w, 2.5);
+  }
+  function save(card, w, h){
+    if (!card.dataset.eid) return;
+    fetch('/api/block', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ id: card.dataset.eid,
+                             w: Math.round(w * 10) / 10,
+                             h: Math.round(h * 10) / 10 })
+    });
+  }
   document.querySelectorAll('.card[data-eid]').forEach(function(card){
-    var grip = card.querySelector('.grip');
-    if (!grip) return;
-    var drag = false, startY = 0, startH = 0;
-    grip.addEventListener('mousedown', function(e){
-      drag = true; startY = e.clientY; startH = card.offsetHeight;
-      e.preventDefault(); e.stopPropagation();
+    var gB = card.querySelector('.gripB'), gR = card.querySelector('.gripR');
+    var mode = null, sy = 0, sx = 0, sh = 0, sw = 0;
+    if (gB) gB.addEventListener('mousedown', function(e){
+      mode = 'h'; sy = e.clientY; sh = card.offsetHeight * SCALE; e.preventDefault();
+    });
+    if (gR) gR.addEventListener('mousedown', function(e){
+      mode = 'w'; sx = e.clientX; sw = card.offsetWidth * SCALE; e.preventDefault();
     });
     window.addEventListener('mousemove', function(e){
-      if (!drag) return;
-      var h = Math.max(60, startH + (e.clientY - startY));
-      card.style.height = h + 'px';
-      card.style.minHeight = h + 'px';
+      if (!mode) return;
+      if (mode === 'h') {
+        var h = Math.max(15, snap(sh + (e.clientY - sy) * SCALE, 2.5));
+        card.style.height = h + 'mm';
+      } else {
+        var w = Math.max(35, snapW(sw + (e.clientX - sx) * SCALE));
+        card.style.width = w + 'mm';
+      }
     });
-    window.addEventListener('mouseup', function(e){
-      if (!drag) return;
-      drag = false;
-      var mm = card.offsetHeight * SCALE;
-      if (!card.dataset.eid) return;
-      fetch('/api/cardheight', {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ id: card.dataset.eid, h: Math.round(mm * 10) / 10 })
-      });
+    window.addEventListener('mouseup', function(){
+      if (!mode) return;
+      mode = null;
+      save(card, card.offsetWidth * SCALE, card.offsetHeight * SCALE);
     });
   });
 })();
 </script>
 """
+
 
 def find_edge():
     for p in EDGE_LIST:

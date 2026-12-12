@@ -112,6 +112,11 @@ def _payload():
                 "time": e.get("time") or "",
                 "printed": bool(e.get("printed")),
                 "tags": e.get("tags") or [],
+                "block_w": e.get("block_w") or 0,
+                "block_h": e.get("block_h") or 0,
+                "cols": e.get("cols") or 1,
+                "hide": e.get("hide") or [],
+                "wide": e.get("wide") or "full",
                 "images": [x for x in (e.get("images") or []) if isinstance(x, str)],
                 "imgs": ["/img/" + x for x in (e.get("images") or []) if isinstance(x, str)],
             }
@@ -878,6 +883,31 @@ class H(BaseHTTPRequestHandler):
                 c = _ai_cfg()
                 c["api_key"] = (c.get("api_key") or "")[:8] + "…" if c.get("api_key") else ""
                 self._json(c)
+            elif p == "/api/block":
+                obj = json.loads(body.decode("utf-8") or "{}")
+                eid = obj.get("id")
+                rows = _errs()
+                for e in rows:
+                    if _key(e) == eid:
+                        if obj.get("wide") is not None:
+                            e["wide"] = obj["wide"]
+                            e["block_w"] = 0
+                        if obj.get("w") is not None:
+                            vw = float(obj["w"] or 0)
+                            if vw < 0:
+                                e["wide"] = "half"
+                                e["block_w"] = 0
+                            else:
+                                e["block_w"] = vw
+                        if obj.get("h") is not None:
+                            e["block_h"] = float(obj["h"] or 0)
+                        if obj.get("cols") is not None:
+                            e["cols"] = int(obj["cols"])
+                        if obj.get("hide") is not None:
+                            e["hide"] = list(obj["hide"])
+                        break
+                _save_errs(rows)
+                self._json({"ok": True})
             elif p == "/api/cardheight":
                 obj = json.loads(body.decode("utf-8") or "{}")
                 eid = obj.get("id")
