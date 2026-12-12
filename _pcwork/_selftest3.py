@@ -46,11 +46,14 @@ def make_photo(text1, text2=""):
 
 
 def upload_phone(raw, subject="数学"):
-    import urllib.parse
+    import urllib.parse, urllib.error
     req = urllib.request.Request(
         BASE + "/api/upload?name=phone.jpg&auto=1&subject=" + urllib.parse.quote(subject),
         data=raw, method="POST")
-    return json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
+    try:
+        return json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
+    except urllib.error.HTTPError as e:
+        raise AssertionError("上传 500: " + e.read().decode()[:300])
 
 
 def t_phone_ai_flow():
@@ -99,6 +102,15 @@ def t_mark_printed_on_export():
 
 def t_ocr_correct_subject():
     """已存的题（学科错）调 /api/ocr 应纠正学科和题号。"""
+    baseline = {e["id"] for e in state()["errors"]}
+    # 自己造一条带图的题，避免依赖历史数据
+    raw = make_photo("三角函数：化简 sin(π/2 + α)·cos(π − α)。")
+    import urllib.parse
+    req = urllib.request.Request(
+        BASE + "/api/upload?name=ocr.jpg&auto=1&subject=" + urllib.parse.quote("数学"),
+        data=raw, method="POST")
+    up = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
+    time.sleep(4)
     st = state()
     target = [e for e in st["errors"] if e.get("imgs")][:1]
     if not target:
@@ -108,6 +120,9 @@ def t_ocr_correct_subject():
     assert r.get("ok"), "OCR 失败: %s" % r.get("error")
     assert r.get("original"), "OCR 没返回题干"
     print("    OCR: %s -> %s" % (target[0]["code"], (r.get("original") or "")[:30]))
+    for e in state()["errors"]:
+        if e["id"] not in baseline:
+            post("/api/delete", {"id": e["id"]})
 
 
 def t_pending_after_auto():
