@@ -102,6 +102,7 @@ def _payload():
             {
                 "id": _key(e),
                 "no": e.get("no"),
+                "code": e.get("code") or _make_code(e.get("subject"), e.get("no") or 0),
                 "subject": e.get("subject") or "",
                 "title": _title(e),
                 "mistake": e.get("mistake") or "",
@@ -173,19 +174,37 @@ def _attach_img_urls(rows):
 
 
 # ---------- 新建错题 ----------
+def _next_no(rows, subject):
+    """同一学科内递增编号。"""
+    mx = 0
+    for e in rows:
+        if (e.get("subject") or "") != (subject or ""):
+            continue
+        try:
+            mx = max(mx, int(e.get("no") or 0))
+        except BaseException:
+            pass
+    return mx + 1
+
+
+def _make_code(subject, no):
+    sub = (subject or "待分类").strip() or "待分类"
+    return "%s-%03d" % (sub[:2] if len(sub) > 2 else sub, no)
+
+
 def _new_error(fields):
     import time as _t
     rows = _errs()
-    no = 1
-    for e in rows:
-        try:
-            no = max(no, int(e.get("no") or 0) + 1)
-        except BaseException:
-            pass
+    subject = fields.get("subject") or "待分类"
+    no = fields.get("no")
+    if not no:
+        no = _next_no(rows, subject)
+    code = fields.get("code") or _make_code(subject, no)
     rec = {
         "type": "error",
         "no": no,
-        "subject": fields.get("subject") or "",
+        "code": code,
+        "subject": subject,
         "original": fields.get("original") or "",
         "mistake": fields.get("mistake") or "",
         "idea": fields.get("idea") or "",
@@ -200,52 +219,6 @@ def _new_error(fields):
     _save_errs(rows)
     return rec
 
-
-# ---------- 笔记本 ----------
-def _notes_path():
-    return os.path.join(DATA_DIR, "notes.jsonl")
-
-
-def _notes():
-    rows = []
-    p = _notes_path()
-    if not os.path.exists(p):
-        return rows
-    with io.open(p, encoding="utf-8-sig") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                rows.append(json.loads(line))
-            except BaseException:
-                pass
-    rows.sort(key=lambda x: x.get("timestamp") or 0)
-    return rows
-
-
-def _save_notes(rows):
-    p = _notes_path()
-    os.makedirs(DATA_DIR, exist_ok=True)
-    tmp = p + ".tmp"
-    with io.open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        for r in rows:
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    os.replace(tmp, p)
-
-
-def _note_payload():
-    rows = _notes()
-    out = []
-    for n in rows:
-        out.append({
-            "id": str(n.get("event_id") or ("n-%s" % (n.get("timestamp") or 0))),
-            "subject": n.get("subject") or "",
-            "content": n.get("content") or "",
-            "tags": n.get("tags") or [],
-            "time": n.get("time") or "",
-        })
-    return {"notes": out, "total": len(out)}
 
 # ---------- 导出 ----------
 def _opts(q):
@@ -352,119 +325,187 @@ PHONE_HTML = """<!doctype html><html lang=zh><head><meta charset=utf-8>
 <title>池鱼拍照</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{overflow-x:hidden}
-body{margin:0;background:#0F1017;color:#E8EBF5;font:16px/1.6 -apple-system,"Microsoft YaHei",sans-serif;
-  padding:14px;min-height:100vh;max-width:100%}
-h1{font-size:20px;margin:2px 0 2px}
-.status{display:flex;align-items:center;gap:8px;font-size:13px;color:#8B93A7;margin-bottom:12px}
-.dot{width:9px;height:9px;border-radius:50%;background:#EF5350}
+html,body{overflow-x:hidden;background:#0F1017}
+body{margin:0;color:#E8EBF5;font:16px/1.6 -apple-system,"Microsoft YaHei",sans-serif;
+  min-height:100vh;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 14px;width:100%;overflow:hidden}
+.bar h1{font-size:17px;margin:0;flex:1}
+.dot{width:8px;height:8px;border-radius:50%;background:#EF5350}
 .dot.on{background:#9ECE6A}
-#liveBox{display:none}
-video{width:100%;border-radius:16px;background:#000;max-height:56vh;object-fit:cover}
-.shutter{display:flex;width:100%;align-items:center;justify-content:center;gap:10px;height:80px;
-  border-radius:18px;background:#1781FF;color:#fff;font-size:22px;font-weight:700;margin-top:12px;
-  border:0;font-family:inherit;cursor:pointer;box-shadow:0 8px 24px rgba(23,129,255,.3)}
-.shutter:active{transform:scale(.985)}
-.big{display:flex;width:100%;max-width:100%;align-items:center;justify-content:center;gap:10px;height:92px;
-  border-radius:20px;background:#1781FF;color:#fff;font-size:23px;font-weight:700;
-  margin-bottom:14px;cursor:pointer;box-shadow:0 8px 24px rgba(23,129,255,.28)}
-.big.alt{background:#1D2030;border:1px solid #2A3040;color:#DCE6FF;box-shadow:none;height:80px;font-size:20px}
-.big:active{transform:scale(.985)}
-#log{margin-top:10px;font-size:14px;color:#8B93A7;min-height:22px}
-.list{margin-top:10px}
-.item{display:flex;align-items:center;gap:12px;background:#171926;border:1px solid #262A3A;
-  border-radius:14px;padding:9px;margin-top:9px;font-size:13px}
-.item img{width:52px;height:52px;object-fit:cover;border-radius:10px;background:#0b0c11}
-.item .nm{color:#C9D2E6;word-break:break-all}
-.item .ok{color:#9ECE6A;font-size:12px}
+#st{font-size:12px;color:#8B93A7;white-space:nowrap}
+.subs{display:flex;gap:8px;padding:0 14px 10px;overflow-x:auto}
+.sub{padding:7px 14px;border-radius:999px;background:#1A1D28;border:1px solid #262A3A;
+  color:#9AA3B8;font-size:14px;white-space:nowrap;cursor:pointer}
+.sub.on{background:#1781FF;border-color:#1781FF;color:#fff;font-weight:700}
+#stage{position:relative;flex:1;min-height:52vh;background:#000}
+video{width:100%;height:100%;object-fit:cover;display:block}
+#shot{display:none;width:100%;height:100%;object-fit:contain;background:#000}
+.bottom{display:flex;align-items:center;justify-content:space-between;padding:14px 22px 26px}
+.side{width:64px;height:64px;border-radius:14px;background:#1A1D28;border:1px solid #2A3040;
+  display:flex;align-items:center;justify-content:center;font-size:14px;color:#C9D2E6;cursor:pointer}
+.shutter{width:78px;height:78px;border-radius:50%;background:#fff;border:5px solid #999;
+  cursor:pointer}
+.shutter:active{transform:scale(.96)}
+.confirm{display:none;gap:14px;align-items:center;justify-content:center;padding:14px 22px 26px}
+.cbtn{flex:1;height:60px;border-radius:16px;display:flex;align-items:center;justify-content:center;
+  font-size:19px;font-weight:700;border:0;font-family:inherit;cursor:pointer}
+.retake{background:#1D2030;color:#C9D2E6;border:1px solid #2A3040}
+.save{background:#50C878;color:#06301a}
+#log{font-size:13px;color:#8B93A7;padding:0 14px 10px;min-height:20px}
 </style></head><body>
-<h1>池鱼拍照</h1>
-<div class=status><span class=dot id=dot></span><span id=st>正在连接电脑…</span></div>
-
-<div id="liveBox">
+<div class=bar><span class=dot id=dot></span><h1>池鱼拍照</h1><span id=st>连接中…</span></div>
+<div class=subs id=subs></div>
+<div id=stage>
   <video id=live playsinline autoplay muted></video>
-  <button class=shutter id=shutter>📷 拍一张（可连拍）</button>
+  <img id=shot>
 </div>
-<div id="fallbackBox">
-  <label class=big>📷 拍照<input id=f1 type=file accept="image/*" capture=environment hidden></label>
-  <label class="big alt">🖼 从相册选（可多选）<input id=f2 type=file accept="image/*" multiple hidden></label>
-</div>
-
 <div id=log></div>
-<div class=list id=list></div>
+<div class=bottom id=bottomBar>
+  <div class=side id=gal>相册</div>
+  <div class=shutter id=shutter></div>
+  <div class=side style="visibility:hidden"></div>
+</div>
+<div class=confirm id=confirmBar>
+  <button class="cbtn retake" id=retake>✗ 重拍</button>
+  <button class="cbtn save" id=save>✓ 保存上传</button>
+</div>
+<input id=f1 type=file accept="image/*" capture=environment hidden>
+<input id=f2 type="file" accept="image/*" multiple hidden>
 <script>
-const log = document.getElementById('log');
-const dot = document.getElementById('dot');
-const st = document.getElementById('st');
-const list = document.getElementById('list');
-let sent = 0;
+var SUBS = ['数学','物理','化学','英语','生物','语文','其他'];
+var subject = localStorage.getItem('q_subject') || '数学';
+var shotBlob = null;
+var st = document.getElementById('st'), dot = document.getElementById('dot'), log = document.getElementById('log');
+var video = document.getElementById('live'), shot = document.getElementById('shot');
+var stage = document.getElementById('stage');
 
-function setStatus(ok, txt) {
-  dot.className = 'dot' + (ok ? ' on' : '');
-  st.textContent = txt;
+function renderSubs() {
+  document.getElementById('subs').innerHTML = SUBS.map(function(s){
+    return '<div class="sub ' + (s === subject ? 'on' : '') + '" data-s="' + s + '">' + s + '</div>';
+  }).join('');
+  document.querySelectorAll('.sub').forEach(function(el){
+    el.onclick = function(){
+      subject = el.dataset.s;
+      localStorage.setItem('q_subject', subject);
+      renderSubs();
+    };
+  });
 }
-(async () => {
-  try {
-    const r = await fetch('/api/state', { cache: 'no-store' });
-    const j = await r.json();
-    setStatus(true, '已连接电脑 · 电脑里有 ' + j.total + ' 道错题');
-  } catch (e) { setStatus(false, '没连上电脑（检查是否同一 Wi-Fi）'); }
-})();
+renderSubs();
 
-async function sendBlob(blob, name) {
-  log.textContent = '⏳ 正在传…';
+fetch('/api/state', {cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+  dot.className = 'dot on';
+  st.textContent = '已连接';
+}).catch(function(){ dot.className='dot'; st.textContent='没连上电脑'; });
+
+function showShot(blob) {
+  shotBlob = blob;
+  shot.src = URL.createObjectURL(blob);
+  shot.style.display = 'block';
+  video.style.display = 'none';
+  document.getElementById('bottomBar').style.display = 'none';
+  document.getElementById('confirmBar').style.display = 'flex';
+}
+function backToLive() {
+  shotBlob = null;
+  shot.style.display = 'none';
+  video.style.display = 'block';
+  document.getElementById('bottomBar').style.display = 'flex';
+  document.getElementById('confirmBar').style.display = 'none';
+}
+
+document.getElementById('shutter').onclick = function(){
+  if (!video.videoWidth) { document.getElementById('f1').click(); return; }
+  var c = document.createElement('canvas');
+  c.width = video.videoWidth; c.height = video.videoHeight;
+  c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+  c.toBlob(function(b){ showShot(b); }, 'image/jpeg', 0.9);
+};
+document.getElementById('retake').onclick = backToLive;
+
+document.getElementById('save').onclick = async function(){
+  if (!shotBlob) return;
+  log.textContent = '⏳ 正在上传…';
   try {
-    const r = await fetch('/api/upload?name=' + encodeURIComponent(name) + '&src=phone',
-                         { method: 'POST', body: blob });
-    const j = await r.json();
+    var r = await fetch('/api/upload?name=shot_' + Date.now() + '.jpg&auto=1&subject=' + encodeURIComponent(subject),
+                        {method:'POST', body: shotBlob});
+    var j = await r.json();
     if (j.ok) {
-      sent++;
-      log.textContent = '✅ 已传 ' + sent + ' 张，电脑上已收到';
-      const d = document.createElement('div');
-      d.className = 'item';
-      d.innerHTML = '<img src="' + j.url + '"><div><div class=nm>' + name +
-        '</div><div class=ok>已发送到电脑</div></div>';
-      list.insertBefore(d, list.firstChild);
-      try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+      log.textContent = '✅ 已保存：' + (j.code || '') + '（电脑上能看到）';
+      try { navigator.vibrate && navigator.vibrate(50); } catch(e) {}
+      backToLive();
     } else { log.textContent = '❌ 上传失败'; }
-  } catch (e) { log.textContent = '❌ 连不上电脑：' + e; setStatus(false, '连接中断'); }
+  } catch (e) { log.textContent = '❌ 连不上电脑：' + e; }
+};
+
+document.getElementById('gal').onclick = function(){ document.getElementById('f2').click(); };
+
+document.getElementById('f1').onchange = function(){
+  if (!this.files || !this.files.length) return;
+  var f = this.files[0]; this.value = '';
+  sendFile(f);
+};
+document.getElementById('f2').onchange = function(){
+  var fs = this.files || []; this.value = '';
+  for (var i = 0; i < fs.length; i++) sendFile(fs[i]);
+};
+async function sendFile(f) {
+  log.textContent = '⏳ 正在上传…';
+  try {
+    var r = await fetch('/api/upload?name=' + encodeURIComponent(f.name) + '&auto=1&subject=' + encodeURIComponent(subject),
+                        {method:'POST', body:f});
+    var j = await r.json();
+    if (j.ok) { log.textContent = '✅ 已保存：' + (j.code||'') + '（电脑上能看到）'; }
+    else { log.textContent = '❌ 上传失败'; }
+  } catch(e) { log.textContent = '❌ 连不上电脑：' + e; }
 }
 
-// 实时相机（能连拍）；不支持就退回系统相机
-(async () => {
+// 尝试实时相机
+(async function(){
   try {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no media');
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw 0;
+    var stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1440 } }, audio: false
     });
-    const v = document.getElementById('live');
-    v.srcObject = stream;
-    await v.play();
-    document.getElementById('liveBox').style.display = 'block';
-    document.getElementById('fallbackBox').style.display = 'none';
-  } catch (e) {
-    /* 保留系统相机兜底 */
+    video.srcObject = stream;
+    await video.play();
+  } catch(e) {
+    st.textContent = '用系统相机';
   }
 })();
-
-document.getElementById('shutter').onclick = () => {
-  const v = document.getElementById('live');
-  if (!v.videoWidth) return;
-  const c = document.createElement('canvas');
-  c.width = v.videoWidth;
-  c.height = v.videoHeight;
-  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-  c.toBlob((b) => sendBlob(b, 'shot_' + Date.now() + '.jpg'), 'image/jpeg', 0.88);
-};
-
-const f1 = document.getElementById('f1');
-const f2 = document.getElementById('f2');
-f1.onchange = () => { if (f1.files && f1.files.length) sendBlob(f1.files[0], f1.files[0].name); f1.value = ''; };
-f2.onchange = () => {
-  for (const f of (f2.files || [])) sendBlob(f, f.name);
-  f2.value = '';
-};
 </script></body></html>"""
+
+PHONE_MANIFEST = """{
+  "name": "池鱼拍照",
+  "short_name": "池鱼拍照",
+  "start_url": "/phone",
+  "display": "standalone",
+  "background_color": "#0F1017",
+  "theme_color": "#0F1017",
+  "icons": [
+    { "src": "/phone/icon.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/phone/icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}"""
+
+
+def _phone_icon_png():
+    try:
+        from PIL import Image, ImageDraw
+        im = Image.new("RGBA", (192, 192), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.ellipse((0, 0, 191, 191), fill=(23, 129, 255, 255))
+        d.rounded_rectangle((48, 68, 144, 132), radius=12, fill=(255, 255, 255, 255))
+        d.rounded_rectangle((78, 54, 114, 74), radius=6, fill=(255, 255, 255, 255))
+        d.ellipse((80, 84, 112, 116), fill=(23, 129, 255, 255))
+        d.ellipse((86, 90, 106, 110), fill=(255, 255, 255, 255))
+        import io as _io
+        buf = _io.BytesIO()
+        im.save(buf, format="PNG")
+        return buf.getvalue()
+    except BaseException:
+        return b""
+
 
 PHONE_MANIFEST = """{
   "name": "池鱼拍照",
@@ -779,7 +820,14 @@ class H(BaseHTTPRequestHandler):
                 q = urllib.parse.parse_qs(u.query)
                 name = (q.get("name") or [""])[0]
                 fn = _save_image(body, name)
-                self._json({"ok": True, "file": fn, "url": "/img/" + fn})
+                auto = (q.get("auto") or [""])[0] == "1"
+                subj = (q.get("subject") or ["待分类"])[0] or "待分类"
+                res = {"ok": True, "file": fn, "url": "/img/" + fn}
+                if auto:
+                    rec = _new_error({"subject": subj, "images": [fn]})
+                    res["code"] = rec.get("code")
+                    res["no"] = rec.get("no")
+                self._json(res)
             elif p == "/api/create":
                 obj = json.loads(body.decode("utf-8") or "{}")
                 rec = _new_error(obj)

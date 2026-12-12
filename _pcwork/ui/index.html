@@ -212,7 +212,7 @@ tr.row:hover td{background:var(--panel2)}
     </div>
     <table>
       <thead><tr>
-        <th style="width:64px">编号</th><th style="width:76px">学科</th>
+        <th style="width:96px">题号</th><th style="width:64px">学科</th>
         <th style="width:64px">照片</th>
         <th>题干</th><th style="width:92px">状态</th>
         <th style="width:120px">时间</th><th style="width:96px">操作</th>
@@ -439,7 +439,7 @@ function renderRows() {
     if (st && e.status !== st) return false;
     if (onlyUnprinted && e.printed) return false;
     if (!q) return true;
-    return (e.title + ' ' + e.mistake + ' ' + (e.no || '')).toLowerCase().includes(q);
+    return ((e.title||'') + ' ' + (e.mistake||'') + ' ' + (e.no||'') + ' ' + (e.code||'') + ' ' + (e.idea||'')).toLowerCase().includes(q);
   });
   $('emptyTip').style.display = rows.length ? 'none' : 'block';
   const cls = s => s === '已解决' ? 'ok' : (s === '待查' ? 'warn' : 'bad');
@@ -452,7 +452,7 @@ function renderRows() {
       : '';
     return `
     <tr class="row" data-id="${e.id}">
-      <td class="no">${String(e.no || '').padStart(3, '0')}</td>
+      <td class="no">${e.code || String(e.no || '').padStart(3, '0')}</td>
       <td class="subj">${e.subject || ''}</td>
       <td>${thumb}</td>
       <td class="title-cell" title="${esc(e.title)}">${esc(e.title)}${tags}</td>
@@ -476,7 +476,7 @@ function openEdit(id) {
   const e = STATE.errors.find(x => x.id === id);
   if (!e) return;
   curId = id;
-  $('m_no').textContent = '#' + String(e.no || '').padStart(3, '0');
+  $('m_no').textContent = '#' + (e.code || String(e.no || '').padStart(3, '0'));
   $('m_subject').value = e.subject || '';
   $('m_status').value = e.status || '未解决';
   $('m_original').value = e.title || '';
