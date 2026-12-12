@@ -72,6 +72,11 @@ def _save_errs(rows):
     os.replace(tmp, p)
 
 
+def _uid(prefix="pc"):
+    import uuid
+    return "%s-%s" % (prefix, uuid.uuid4().hex[:16])
+
+
 def _key(e):
     eid = str(e.get("event_id") or "")
     if eid:
@@ -248,7 +253,7 @@ def _new_error(fields):
         "status": fields.get("status") or "未解决",
         "timestamp": int(_t.time() * 1000),
         "time": _t.strftime("%Y-%m-%d %H:%M"),
-        "event_id": "pc-%d" % int(_t.time() * 1000),
+        "event_id": _uid("pc"),
     }
     rows.append(rec)
     _save_errs(rows)
@@ -1078,7 +1083,7 @@ class H(BaseHTTPRequestHandler):
                         "tags": obj.get("tags") or [],
                         "timestamp": int(_t.time() * 1000),
                         "time": _t.strftime("%Y-%m-%d %H:%M"),
-                        "event_id": "npc-%d" % int(_t.time() * 1000),
+                        "event_id": _uid("npc"),
                     })
                     _save_notes(rows)
                     self._json({"ok": True})
@@ -1175,6 +1180,25 @@ class H(BaseHTTPRequestHandler):
             self._json({"error": str(ex)}, 500)
 
 
+def _ensure_ids():
+    """修复历史数据里重复/缺失的 event_id（同毫秒创建会撞车）。"""
+    try:
+        rows = _errs()
+        seen = set()
+        changed = False
+        for e in rows:
+            eid = str(e.get("event_id") or "").strip()
+            if not eid or eid in seen:
+                e["event_id"] = _uid("pc")
+                changed = True
+            seen.add(e["event_id"])
+        if changed:
+            _save_errs(rows)
+            print("[启动] 已修复 %d 条重复/缺失的 event_id" % len(rows))
+    except BaseException:
+        pass
+
+
 def _ensure_codes():
     """老数据没有 code 的，补上并写回文件。"""
     try:
@@ -1200,6 +1224,7 @@ def main():
     if a.dir:
         DATA_DIR = os.path.abspath(a.dir)
     os.makedirs(DATA_DIR, exist_ok=True)
+    _ensure_ids()
     _ensure_codes()
     srv = ThreadingHTTPServer(("0.0.0.0", a.port), H)
     threading.Thread(target=_beacon_loop, args=(a.port,), daemon=True).start()
