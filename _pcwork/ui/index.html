@@ -308,6 +308,10 @@ tr.row:hover td{background:var(--panel2)}
           <input type="checkbox" id="p_unprinted" checked onchange="refreshPreview()">
           <label for="p_unprinted" style="margin:0">只导未打印的</label>
         </div>
+        <div class="switch-row">
+          <input type="checkbox" id="p_mark" checked>
+          <label for="p_mark" style="margin:0">导出后自动标记为已打印</label>
+        </div>
         <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
         <button class="btn primary" style="width:100%;margin-bottom:10px" onclick="exportFile('pdf')">
           📄 导出 PDF</button>
@@ -525,6 +529,8 @@ function previewQuery() {
     '&per_page=' + $('p_per').value +
     '&bind=' + $('p_bind').value +
     '&unprinted=' + ($('p_unprinted').checked ? 1 : 0) +
+    '&mark_printed=' + ($('p_mark') ? ($('p_mark').checked ? 1 : 0) : 1) +
+    '&interactive=1' +
     '&t=' + Date.now();
 }
 

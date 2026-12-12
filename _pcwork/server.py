@@ -263,6 +263,8 @@ def _opts(q):
     if only_unprinted:
         rows = [e for e in rows if not e.get("printed")]
     rows.sort(key=lambda e: e.get("timestamp") or 0)
+    for e in rows:
+        e["_eid"] = _key(e)
     return rows, mode, per_page, bind, subject
 
 
@@ -271,7 +273,20 @@ def _html(q):
     _attach_img_urls(rows)
     lay = wb.Layout(bind_mm=bind, mode=mode, per_page=per_page)
     name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "提醒卡")
-    return wb.build_html(rows, "错题卡", mode, per_page, lay, "%s · %s" % (subject, name))
+    inter = q.get("interactive", ["0"])[0] == "1"
+    return wb.build_html(rows, "错题卡", mode, per_page, lay, "%s · %s" % (subject, name), inter)
+
+
+def _mark_printed(rows):
+    if not rows:
+        return
+    keys = set(_key(e) for e in rows)
+    allrows = _errs()
+    for e in allrows:
+        if _key(e) in keys:
+            e["printed"] = True
+            e["printed_at"] = time.strftime("%Y-%m-%d %H:%M")
+    _save_errs(allrows)
 
 
 def _pdf(q):
@@ -288,6 +303,8 @@ def _pdf(q):
         os.remove(tmp)
     except BaseException:
         pass
+    if q.get("mark_printed", ["1"])[0] == "1":
+        _mark_printed(rows)
     return data
 
 
@@ -710,6 +727,17 @@ class H(BaseHTTPRequestHandler):
                 obj = json.loads(body.decode("utf-8") or "{}")
                 on = _set_autostart(bool(obj.get("on")))
                 self._json({"ok": True, "on": on})
+            elif p == "/api/cardheight":
+                obj = json.loads(body.decode("utf-8") or "{}")
+                eid = obj.get("id")
+                h = float(obj.get("h") or 0)
+                rows = _errs()
+                for e in rows:
+                    if _key(e) == eid:
+                        e["card_h"] = h
+                        break
+                _save_errs(rows)
+                self._json({"ok": True, "h": h})
             elif p == "/api/notes/add":
                 obj = json.loads(body.decode("utf-8") or "{}")
                 import time as _t

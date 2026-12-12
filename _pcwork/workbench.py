@@ -146,6 +146,23 @@ class Layout:
             h += 70.0          # 留白区
         return h + self.card_gap
 
+    def card_h_for(self, e, n):
+        """单题自定义高度优先，否则用整页均分高度。"""
+        try:
+            v = float(e.get("card_h") or 0)
+            if v >= 20:
+                return min(v, 250.0)
+        except BaseException:
+            pass
+        return self.card_min_h(n)
+
+    def card_min_h(self, n):
+        """一页放 n 张卡时，每张至少多高（mm），用来把页面撑满。"""
+        if n <= 0:
+            return 0.0
+        h = (self.avail_h - (n - 1) * self.card_gap) / n
+        return max(20.0, min(h, 150.0))
+
     def pages(self, errors):
         """返回 [[err,...], ...]"""
         cap = self.avail_h
@@ -209,48 +226,113 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
 .card .blank { border:0.3mm dashed #ccc; height:%(blank)smm; border-radius:2mm; margin-top:2mm; }
 .foot { position:absolute; bottom:3mm; left:%(ml)smm; right:%(mr)smm;
         display:flex; justify-content:space-between; font-size:8pt; color:#777; }
+.grip { position:absolute; left:0; right:0; bottom:0; height:5mm; cursor:ns-resize;
+        background:linear-gradient(180deg,rgba(122,162,247,0),rgba(122,162,247,.28));
+        border-radius:0 0 2.5mm 2.5mm; text-align:center; font-size:7pt; color:#3b5bdb;
+        line-height:5mm; user-select:none; }
+.card { position:relative; }
 """
 
 
-def build_html(errors, title, mode, per_page, lay, doc_title):
-    pgs = lay.pages(errors)
-    total = len(pgs)
+def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False):
+    # 按学科分组（保持出现顺序）
+    groups = []
+    seen = {}
+    for e in errors:
+        subj = (e.get("subject") or "未分类").strip() or "未分类"
+        if subj not in seen:
+            seen[subj] = []
+            groups.append((subj, seen[subj]))
+        seen[subj].append(e)
+
     css = CSS % {
         "mt": lay.mt, "mr": lay.mr, "mb": lay.mb, "ml": lay.ml,
         "pad": lay.card_pad, "gap": lay.card_gap, "blank": 70,
     }
     out = ["<!doctype html><html><head><meta charset='utf-8'>",
            "<style>%s</style></head><body>" % css]
-    for pi, chunk in enumerate(pgs, 1):
-        out.append("<div class='page'>")
-        out.append("<div class='head'><b>%s</b><span>第 %d / %d 页</span></div>"
-                   % (esc(doc_title), pi, total))
-        for i, e in enumerate(chunk):
-            no = eno(e, 0)
-            out.append("<div class='card'>")
-            out.append("<div class='no'>%03d <span style='color:#666;font-weight:normal;font-size:9pt'>%s</span></div>"
-                       % (no, esc(e.get("subject") or "")))
-            out.append("<div class='q'>%s</div>" % _fmt_multiline(title_of(e)))
-            for u in (e.get("_img_urls") or [])[:3]:
-                out.append("<img class='qimg' src='%s'>" % u)
-            if mode in ("remind", "answer"):
-                for lab, key in (("错因", "mistake"), ("我的理解", "idea"),
-                                 ("答案", "answer")):
-                    if mode == "remind" and key == "answer":
-                        continue
-                    v = e.get(key)
-                    if v and str(v).strip():
-                        out.append("<div class='sec'>【%s】</div><div class='val'>%s</div>"
-                                   % (lab, _fmt_multiline(v)))
-            if mode == "question":
-                out.append("<div class='blank'></div>")
+
+    mode_name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "错题卡")
+
+    for subj, rows in groups:
+        pgs = lay.pages(rows)
+        total = len(pgs)
+        for pi, chunk in enumerate(pgs, 1):
+            out.append("<div class='page'>")
+            out.append("<div class='head'><b>%s · %s</b><span>第 %d / %d 页</span></div>"
+                       % (esc(subj), mode_name, pi, total))
+            for e in chunk:
+                no = eno(e, 0)
+                minh = lay.card_h_for(e, len(chunk))
+                eid = str(e.get("_eid") or "")
+                out.append("<div class='card' data-eid='%s' style='min-height:%.1fmm'>"
+                           % (esc(eid), minh))
+                out.append("<div class='no'>%03d <span style='color:#666;font-weight:normal;font-size:9pt'>%s</span></div>"
+                           % (no, esc(e.get("subject") or "")))
+                out.append("<div class='q'>%s</div>" % _fmt_multiline(title_of(e)))
+                for u in (e.get("_img_urls") or [])[:3]:
+                    out.append("<img class='qimg' src='%s'>" % u)
+                if mode in ("remind", "answer"):
+                    for lab, key in (("错因", "mistake"), ("我的理解", "idea"),
+                                     ("答案", "answer")):
+                        if mode == "remind" and key == "answer":
+                            continue
+                        v = e.get(key)
+                        if v and str(v).strip():
+                            out.append("<div class='sec'>【%s】</div><div class='val'>%s</div>"
+                                       % (lab, _fmt_multiline(v)))
+                if mode == "question":
+                    out.append("<div class='blank'></div>")
+                if interactive:
+                    out.append("<div class='grip' title='拖动调整这道题的高度'>⇕ 拖动调高</div>")
+                out.append("</div>")
+            out.append("<div class='foot'><span>%s · %s 第 %d/%d 页</span>"
+                       "<span>第 %d / %d 页</span></div>"
+                       % (esc(subj), mode_name, pi, total, pi, total))
             out.append("</div>")
-        out.append("<div class='foot'><span>改状态：在 App 里按编号搜索 → 改「已解决/待查」</span>"
-                   "<span>第 %d / %d 页</span></div>" % (pi, total))
-        out.append("</div>")
+    if not groups:
+        out.append("<div class='page'><div class='head'><b>%s</b></div>"
+                   "<p style='color:#888'>没有符合条件的错题</p></div>" % esc(doc_title))
+    if interactive:
+        out.append(SCRIPT)
     out.append("</body></html>")
     return "".join(out)
 
+
+
+
+SCRIPT = """
+<script>
+(function(){
+  var SCALE = 210.0 / 794.0;   // px -> mm（A4 宽 794px 对应 210mm）
+  document.querySelectorAll('.card[data-eid]').forEach(function(card){
+    var grip = card.querySelector('.grip');
+    if (!grip) return;
+    var drag = false, startY = 0, startH = 0;
+    grip.addEventListener('mousedown', function(e){
+      drag = true; startY = e.clientY; startH = card.offsetHeight;
+      e.preventDefault(); e.stopPropagation();
+    });
+    window.addEventListener('mousemove', function(e){
+      if (!drag) return;
+      var h = Math.max(60, startH + (e.clientY - startY));
+      card.style.height = h + 'px';
+      card.style.minHeight = h + 'px';
+    });
+    window.addEventListener('mouseup', function(e){
+      if (!drag) return;
+      drag = false;
+      var mm = card.offsetHeight * SCALE;
+      if (!card.dataset.eid) return;
+      fetch('/api/cardheight', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ id: card.dataset.eid, h: Math.round(mm * 10) / 10 })
+      });
+    });
+  });
+})();
+</script>
+"""
 
 def find_edge():
     for p in EDGE_LIST:
