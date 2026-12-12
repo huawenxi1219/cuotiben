@@ -195,6 +195,22 @@ def _next_no(rows, subject):
     return mx + 1
 
 
+def _free_no(rows, subject):
+    """该学科里最小的空闲编号（改学科时复用空位，避免题号跳跃）。"""
+    used = set()
+    for e in rows:
+        if (e.get("subject") or "") != (subject or ""):
+            continue
+        try:
+            used.add(int(e.get("no") or 0))
+        except BaseException:
+            pass
+    n = 1
+    while n in used:
+        n += 1
+    return n
+
+
 def _make_code(subject, no):
     sub = (subject or "待分类").strip() or "待分类"
     if sub in ("待分类", "未分类"):
@@ -937,12 +953,21 @@ class H(BaseHTTPRequestHandler):
                     rows = _errs()
                     for e in rows:
                         if _key(e) == eid:
+                            old_sub = e.get("subject") or ""
                             for k, v in fields.items():
                                 if k in ("subject", "original", "mistake", "idea",
                                          "answer", "status", "no"):
                                     e[k] = v
                             if "status" in fields:
                                 e["status"] = fields["status"]
+                            # 学科变了 → 重新编号，题号跟学科保持一致
+                            new_sub = e.get("subject") or ""
+                            if new_sub != old_sub:
+                                others = [x for x in rows if x is not e]
+                                e["no"] = _free_no(others, new_sub)
+                                e["code"] = _make_code(new_sub, e["no"])
+                            else:
+                                e["code"] = _make_code(new_sub, e.get("no") or 0)
                             break
                     _save_errs(rows)
                     self._json({"ok": True})

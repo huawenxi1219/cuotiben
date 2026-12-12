@@ -447,54 +447,75 @@ def export_docx(errors, title, mode, out_path):
         from docx.enum.text import WD_ALIGN_PARAGRAPH
     except BaseException as e:
         raise RuntimeError("缺少 python-docx：%s" % e)
+
     doc = Document()
     sec = doc.sections[0]
     sec.page_width = Cm(21)
     sec.page_height = Cm(29.7)
-    sec.left_margin = Cm(2.5)
-    sec.right_margin = Cm(1.5)
-    sec.top_margin = Cm(1.5)
-    sec.bottom_margin = Cm(1.5)
+    sec.left_margin = Cm(2.0)
+    sec.right_margin = Cm(1.0)
+    sec.top_margin = Cm(1.2)
+    sec.bottom_margin = Cm(1.2)
 
-    t = doc.add_paragraph()
-    t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = t.add_run(title)
-    r.bold = True
-    r.font.size = Pt(18)
+    # 按学科分组，各自从新的一页开始
+    groups = []
+    seen = {}
+    for e in errors:
+        subj = (e.get("subject") or "未分类").strip() or "未分类"
+        if subj not in seen:
+            seen[subj] = []
+            groups.append((subj, seen[subj]))
+        seen[subj].append(e)
 
-    for i, e in enumerate(errors, 1):
-        p = doc.add_paragraph()
-        r = p.add_run("%03d " % eno(e, i))
-        r.bold = True
-        r.font.size = Pt(13)
-        r2 = p.add_run(" " + (e.get("subject") or ""))
-        r2.font.size = Pt(9)
+    mode_name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "错题卡")
 
-        p = doc.add_paragraph(title_of(e))
-        p.paragraph_format.line_spacing = 1.4
-        for run in p.runs:
-            run.font.size = Pt(11)
+    for gi, (subj, rows) in enumerate(groups):
+        if gi > 0:
+            doc.add_page_break()
+        h = doc.add_paragraph()
+        h.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        hr = h.add_run("%s · %s" % (subj, mode_name))
+        hr.bold = True
+        hr.font.size = Pt(15)
 
-        if mode in ("remind", "answer"):
-            for lab, key in (("错因", "mistake"), ("我的理解", "idea"), ("答案", "answer")):
-                if mode == "remind" and key == "answer":
-                    continue
-                v = e.get(key)
-                if not (v and str(v).strip()):
-                    continue
-                lp = doc.add_paragraph()
-                lr = lp.add_run("【%s】" % lab)
-                lr.font.size = Pt(9)
-                lr.font.color.rgb = None
-                for line in str(v).split("\n"):
-                    vp = doc.add_paragraph(line)
-                    for run in vp.runs:
-                        run.font.size = Pt(9.5)
-        if mode == "question":
-            for _ in range(5):
-                doc.add_paragraph("")
+        for i, e in enumerate(rows, 1):
+            p = doc.add_paragraph()
+            code = e.get("code") or ("%03d" % eno(e, i))
+            r = p.add_run(code)
+            r.bold = True
+            r.font.size = Pt(12)
+            r.font.color.rgb = None
+            r2 = p.add_run("  " + (e.get("subject") or ""))
+            r2.font.size = Pt(8.5)
 
-        doc.add_paragraph("—" * 30)
+            p = doc.add_paragraph(title_of(e))
+            p.paragraph_format.line_spacing = 1.45
+            for run in p.runs:
+                run.font.size = Pt(11)
+
+            hide = set(e.get("hide") or [])
+            if mode in ("remind", "answer"):
+                for lab, key in (("错因", "mistake"), ("我的理解", "idea"), ("答案", "answer")):
+                    if mode == "remind" and key == "answer":
+                        continue
+                    if key in hide:
+                        continue
+                    v = e.get(key)
+                    if not (v and str(v).strip()):
+                        continue
+                    lp = doc.add_paragraph()
+                    lr = lp.add_run("【%s】" % lab)
+                    lr.font.size = Pt(8.5)
+                    for line in str(v).split("\n"):
+                        vp = doc.add_paragraph(line)
+                        for run in vp.runs:
+                            run.font.size = Pt(9.5)
+
+            if mode == "question":
+                for _ in range(5):
+                    doc.add_paragraph("")
+
+            doc.add_paragraph("—" * 28)
 
     doc.save(out_path)
 
