@@ -108,6 +108,24 @@ tr.row:hover td{background:var(--panel2)}
 .preview-bar{height:40px;background:#1B1E2B;display:flex;align-items:center;
   justify-content:space-between;padding:0 14px;font-size:12px;color:var(--muted)}
 .preview-wrap iframe{flex:1;border:0;width:100%;background:#fff;min-height:520px}
+/* 拍照导入 */
+.import-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.dropzone{
+  border:2px dashed #3A4159;border-radius:14px;padding:34px 16px;text-align:center;
+  color:var(--muted);cursor:pointer;transition:.15s;background:rgba(255,255,255,.02);
+}
+.dropzone:hover,.dropzone.on{border-color:var(--accent);color:#DCE6FF;background:rgba(122,162,247,.06)}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.thumb{width:110px;height:110px;border-radius:10px;overflow:hidden;border:2px solid transparent;
+  cursor:pointer;position:relative;background:#0d0e13}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb.sel{border-color:var(--accent);box-shadow:0 0 0 3px rgba(122,162,247,.25)}
+.thumb .del{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;
+  background:rgba(0,0,0,.65);color:#fff;font-size:12px;display:grid;place-items:center}
+.modal textarea{min-height:64px}
+.field textarea{width:100%;min-height:62px;background:#12141D;border:1px solid var(--line);
+  color:var(--text);border-radius:10px;padding:10px 12px;font:13px/1.6 inherit;resize:vertical;outline:none}
+.field textarea:focus{border-color:var(--accent)}
 /* 同步页 */
 .sync-hero{max-width:760px}
 .sync-big{font-size:30px;font-weight:700;letter-spacing:1px;color:#fff;
@@ -145,6 +163,7 @@ tr.row:hover td{background:var(--panel2)}
   </div>
   <nav>
     <div class="nav-item active" data-view="errors"><span class="ico">📋</span>错题本</div>
+    <div class="nav-item" data-view="import"><span class="ico">📷</span>拍照导入</div>
     <div class="nav-item" data-view="print"><span class="ico">🖨</span>排版打印</div>
     <div class="nav-item" data-view="sync"><span class="ico">🔗</span>手机同步</div>
   </nav>
@@ -184,6 +203,34 @@ tr.row:hover td{background:var(--panel2)}
       <tbody id="rows"></tbody>
     </table>
     <div class="empty" id="emptyTip" style="display:none"><div style="font-size:44px;margin-bottom:12px">📥</div>还没有错题<br><span style="font-size:12px">手机拍完，打开 App 就会自动同步过来</span></div>
+  </section>
+
+  <!-- 拍照导入 -->
+  <section class="view" id="view-import">
+    <div class="import-grid">
+      <div class="panel">
+        <h3>① 添加照片</h3>
+        <div class="dropzone" id="dropzone">
+          点击选择照片<br><span style="font-size:12px;color:var(--muted)">或把图片直接拖到这里</span>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" multiple style="display:none">
+        <div class="thumbs" id="thumbs"></div>
+        <p style="font-size:12px;color:var(--muted);margin-top:10px">
+          提示：手机拍照后用数据线拷到电脑任意文件夹，再拖进来即可。
+        </p>
+      </div>
+      <div class="panel">
+        <h3>② 填写内容并保存</h3>
+        <div class="field"><label>学科</label><input type="text" id="i_subject" value="数学" style="width:100%"></div>
+        <div class="field"><label>题干（可以只写关键词，照片会一起打印）</label>
+          <textarea id="i_original" style="min-height:70px"></textarea></div>
+        <div class="field"><label>错因（当时卡在哪）</label><textarea id="i_mistake"></textarea></div>
+        <div class="field"><label>我的理解</label><textarea id="i_idea"></textarea></div>
+        <div class="field"><label>答案 / 解题过程</label><textarea id="i_answer"></textarea></div>
+        <button class="btn primary" style="width:100%" onclick="saveImport()">💾 保存为错题</button>
+        <p id="importTip" style="font-size:12px;color:var(--muted);margin-top:8px"></p>
+      </div>
+    </div>
   </section>
 
   <!-- 排版打印 -->
@@ -466,8 +513,8 @@ function switchView(name) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   const v = document.getElementById('view-' + name);
   if (v) v.classList.add('active');
-  const titles = { errors: '错题本', print: '排版打印', sync: '手机同步' };
-  const hints = { errors: '点击任意一行可编辑', print: '左边调设置，右边实时看效果', sync: '同一 Wi-Fi 下手机无线同步' };
+  const titles = { errors: '错题本', import: '拍照导入', print: '排版打印', sync: '手机同步' };
+  const hints = { errors: '点击任意一行可编辑', import: '照片拖进来 → 填内容 → 保存', print: '左边调设置，右边实时看效果', sync: '同一 Wi-Fi 下手机无线同步' };
   document.getElementById('viewTitle').textContent = titles[name] || '';
   document.getElementById('viewHint').textContent = hints[name] || '';
   if (name === 'print') refreshPreview();
@@ -477,6 +524,96 @@ function switchView(name) {
 document.querySelectorAll('.nav-item').forEach(el => {
   el.onclick = () => switchView(el.dataset.view);
 });
+
+// ===== 拍照导入 =====
+let pending = [];      // [{file, url}]
+let selIdx = -1;
+const thumbsEl = document.getElementById('thumbs');
+const fileInput = document.getElementById('fileInput');
+const dropzone = document.getElementById('dropzone');
+
+dropzone.onclick = () => fileInput.click();
+fileInput.onchange = () => { if (fileInput.files) uploadFiles(fileInput.files); fileInput.value = ''; };
+dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add('on'); };
+dropzone.ondragleave = () => dropzone.classList.remove('on');
+dropzone.ondrop = (e) => {
+  e.preventDefault(); dropzone.classList.remove('on');
+  if (e.dataTransfer.files && e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files);
+};
+
+async function uploadFiles(files) {
+  const tip = document.getElementById('importTip');
+  tip.textContent = '正在上传…';
+  for (const f of files) {
+    if (!/^image\//.test(f.type)) continue;
+    try {
+      const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', body: f });
+      const j = await r.json();
+      if (j.ok) pending.push(j);
+    } catch (e) {}
+  }
+  if (selIdx < 0 && pending.length) selIdx = 0;
+  renderThumbs();
+  tip.textContent = pending.length ? ('已添加 ' + pending.length + ' 张，点缩略图选中，再填内容保存') : '';
+}
+
+function renderThumbs() {
+  thumbsEl.innerHTML = pending.map((p, i) => `
+    <div class="thumb ${i === selIdx ? 'sel' : ''}" data-i="${i}">
+      <img src="${p.url}">
+      <div class="del" data-del="${i}">×</div>
+    </div>`).join('');
+  thumbsEl.querySelectorAll('.thumb').forEach(el => {
+    el.onclick = (ev) => {
+      if (ev.target.dataset.del !== undefined) return;
+      selIdx = Number(el.dataset.i);
+      renderThumbs();
+    };
+  });
+  thumbsEl.querySelectorAll('.del').forEach(el => {
+    el.onclick = (ev) => {
+      ev.stopPropagation();
+      const i = Number(el.dataset.del);
+      pending.splice(i, 1);
+      if (selIdx >= pending.length) selIdx = pending.length - 1;
+      renderThumbs();
+    };
+  });
+}
+
+async function saveImport() {
+  const tip = document.getElementById('importTip');
+  const body = {
+    subject: document.getElementById('i_subject').value.trim(),
+    original: document.getElementById('i_original').value,
+    mistake: document.getElementById('i_mistake').value,
+    idea: document.getElementById('i_idea').value,
+    answer: document.getElementById('i_answer').value,
+    images: selIdx >= 0 && pending[selIdx] ? [pending[selIdx].file] : [],
+  };
+  if (!body.original.trim() && !body.images.length) {
+    tip.textContent = '至少写点题干或加一张照片';
+    return;
+  }
+  tip.textContent = '正在保存…';
+  const r = await fetch('/api/create', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const j = await r.json();
+  if (j.ok) {
+    if (selIdx >= 0) { pending.splice(selIdx, 1); selIdx = pending.length ? 0 : -1; }
+    renderThumbs();
+    document.getElementById('i_original').value = '';
+    document.getElementById('i_mistake').value = '';
+    document.getElementById('i_idea').value = '';
+    document.getElementById('i_answer').value = '';
+    tip.textContent = '✅ 已保存第 ' + j.no + ' 条错题';
+    await loadState();
+  } else {
+    tip.textContent = '保存失败：' + (j.error || '未知错误');
+  }
+}
 if (location.hash) { const h = location.hash.slice(1); if (h) setTimeout(() => switchView(h), 400); }
 
 $('search').oninput = renderRows;

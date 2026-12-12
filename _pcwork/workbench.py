@@ -202,7 +202,8 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
 .card { border:0.35mm solid #999; border-radius:2.5mm; padding:%(pad)smm;
         margin-bottom:%(gap)smm; overflow:hidden; }
 .card .no { color:#a33; font-weight:bold; font-size:11pt; }
-.card .q { font-size:10.5pt; line-height:1.55; margin-top:1mm; }
+.card .qimg { max-width: 100%%; max-height: 88mm; display: block; margin: 1.5mm 0; border-radius: 1mm; }
+.q { font-size:10.5pt; line-height:1.55; margin-top:1mm; }
 .card .sec { font-size:9pt; color:#555; margin-top:1.6mm; }
 .card .val { font-size:9pt; line-height:1.5; color:#000; }
 .card .blank { border:0.3mm dashed #ccc; height:%(blank)smm; border-radius:2mm; margin-top:2mm; }
@@ -230,6 +231,8 @@ def build_html(errors, title, mode, per_page, lay, doc_title):
             out.append("<div class='no'>%03d <span style='color:#666;font-weight:normal;font-size:9pt'>%s</span></div>"
                        % (no, esc(e.get("subject") or "")))
             out.append("<div class='q'>%s</div>" % _fmt_multiline(title_of(e)))
+            for u in (e.get("_img_urls") or [])[:3]:
+                out.append("<img class='qimg' src='%s'>" % u)
             if mode in ("remind", "answer"):
                 for lab, key in (("错因", "mistake"), ("我的理解", "idea"),
                                  ("答案", "answer")):

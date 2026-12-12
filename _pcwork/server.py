@@ -120,6 +120,83 @@ def _payload():
     }
 
 
+
+# ---------- 图片 ----------
+def _img_dir():
+    d = os.path.join(DATA_DIR, "images")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _save_image(raw, name=""):
+    import time as _t
+    ext = ".jpg"
+    ln = (name or "").lower()
+    for e in (".jpg", ".jpeg", ".png", ".webp", ".bmp"):
+        if ln.endswith(e):
+            ext = ".jpg" if e == ".jpeg" else e
+            break
+    fn = "%d_%d%s" % (int(_t.time() * 1000), int(_t.time() * 7 % 1000), ext)
+    p = os.path.join(_img_dir(), fn)
+    with open(p, "wb") as f:
+        f.write(raw)
+    return fn
+
+
+def _img_url(fn):
+    """图片转成 data URI（http 预览和 file:// PDF 都能显示，且自动缩小）。"""
+    try:
+        import base64
+        from PIL import Image
+        p = os.path.join(_img_dir(), fn)
+        if not os.path.exists(p):
+            return ""
+        im = Image.open(p).convert("RGB")
+        w, h = im.size
+        if w > 1400:
+            im = im.resize((1400, int(h * 1400.0 / w)), Image.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=82)
+        return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    except BaseException:
+        return ""
+
+
+def _attach_img_urls(rows):
+    for e in rows:
+        imgs = e.get("images") or []
+        if isinstance(imgs, list) and imgs:
+            e["_img_urls"] = [_img_url(x) for x in imgs if x]
+
+
+# ---------- 新建错题 ----------
+def _new_error(fields):
+    import time as _t
+    rows = _errs()
+    no = 1
+    for e in rows:
+        try:
+            no = max(no, int(e.get("no") or 0) + 1)
+        except BaseException:
+            pass
+    rec = {
+        "type": "error",
+        "no": no,
+        "subject": fields.get("subject") or "",
+        "original": fields.get("original") or "",
+        "mistake": fields.get("mistake") or "",
+        "idea": fields.get("idea") or "",
+        "answer": fields.get("answer") or "",
+        "images": fields.get("images") or [],
+        "status": fields.get("status") or "未解决",
+        "timestamp": int(_t.time() * 1000),
+        "time": _t.strftime("%Y-%m-%d %H:%M"),
+        "event_id": "pc-%d" % int(_t.time() * 1000),
+    }
+    rows.append(rec)
+    _save_errs(rows)
+    return rec
+
 # ---------- 导出 ----------
 def _opts(q):
     def g(k, d=""):
@@ -141,6 +218,7 @@ def _opts(q):
 
 def _html(q):
     rows, mode, per_page, bind, subject = _opts(q)
+    _attach_img_urls(rows)
     lay = wb.Layout(bind_mm=bind, mode=mode, per_page=per_page)
     name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "提醒卡")
     return wb.build_html(rows, "错题卡", mode, per_page, lay, "%s · %s" % (subject, name))
@@ -148,6 +226,7 @@ def _html(q):
 
 def _pdf(q):
     rows, mode, per_page, bind, subject = _opts(q)
+    _attach_img_urls(rows)
     lay = wb.Layout(bind_mm=bind, mode=mode, per_page=per_page)
     name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "提醒卡")
     html = wb.build_html(rows, "错题卡", mode, per_page, lay, "%s · %s" % (subject, name))
@@ -285,6 +364,15 @@ class H(BaseHTTPRequestHandler):
                 self._json({"ok": True, "name": "池鱼Study电脑端", "errors": len(_errs()), "ip": _lan_ip()})
             elif p == "/lan/export":
                 self._send(lan_sync.build_zip(DATA_DIR) if lan_sync else b"", "application/zip")
+            elif p.startswith("/img/"):
+                fn = urllib.parse.unquote(p[5:])
+                fp = os.path.join(_img_dir(), fn)
+                if os.path.exists(fp):
+                    ct = mimetypes.guess_type(fp)[0] or "image/jpeg"
+                    with open(fp, "rb") as f:
+                        self._send(f.read(), ct)
+                else:
+                    self._json({"error": "not found"}, 404)
             elif p == "/favicon.ico":
                 self._send(b"", "image/x-icon", 204)
             else:
@@ -324,6 +412,15 @@ class H(BaseHTTPRequestHandler):
                 obj = json.loads(body.decode("utf-8") or "{}")
                 on = _set_autostart(bool(obj.get("on")))
                 self._json({"ok": True, "on": on})
+            elif p == "/api/upload":
+                q = urllib.parse.parse_qs(u.query)
+                name = (q.get("name") or [""])[0]
+                fn = _save_image(body, name)
+                self._json({"ok": True, "file": fn, "url": "/img/" + fn})
+            elif p == "/api/create":
+                obj = json.loads(body.decode("utf-8") or "{}")
+                rec = _new_error(obj)
+                self._json({"ok": True, "no": rec["no"]})
             elif p == "/api/printed":
                 obj = json.loads(body.decode("utf-8") or "{}")
                 eid = obj.get("id")
