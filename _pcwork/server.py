@@ -316,6 +316,110 @@ def _beacon_loop(port):
         time.sleep(2)
 
 
+
+# ---------- AI 识别（DeepSeek V4.1 Flash，支持图片） ----------
+AI_CFG_PATH = os.path.join(DATA_DIR, "pc_ai.json") if DATA_DIR else ""
+
+_AI_DEFAULT = {
+    "api_key": "***REMOVED***",
+    "base_url": "https://api.deepseek.com",
+    "model": "deepseek-flash",
+    "effort": "high",
+}
+
+
+def _ai_cfg():
+    cfg = dict(_AI_DEFAULT)
+    try:
+        p = os.path.join(DATA_DIR, "pc_ai.json")
+        if os.path.exists(p):
+            with io.open(p, encoding="utf-8-sig") as f:
+                cfg.update(json.loads(f.read() or "{}"))
+    except BaseException:
+        pass
+    return cfg
+
+
+def _ai_save_cfg(cfg):
+    try:
+        p = os.path.join(DATA_DIR, "pc_ai.json")
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with io.open(p, "w", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(cfg, ensure_ascii=False, indent=2))
+    except BaseException:
+        pass
+
+
+def _data_uri(fn):
+    try:
+        import base64
+        from PIL import Image
+        p = os.path.join(_img_dir(), fn)
+        im = Image.open(p).convert("RGB")
+        w, h = im.size
+        if w > 1400:
+            im = im.resize((1400, int(h * 1400.0 / w)), Image.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=85)
+        return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    except BaseException:
+        return ""
+
+
+def _ai_ocr(fn, subject_hint=""):
+    """识别一张错题照片：返回 {"subject","original","ok","error"}"""
+    cfg = _ai_cfg()
+    key = (cfg.get("api_key") or "").strip()
+    if not key:
+        return {"ok": False, "error": "没配置 API Key"}
+    uri = _data_uri(fn)
+    if not uri:
+        return {"ok": False, "error": "图片读不到"}
+    prompt = (
+        "你是错题整理助手。图里是一道中学题的拍照，可能带草稿、笔迹、空白答题框。\n"
+        "请：1) 只抄出**正式题目文字**，忽略草稿/涂改/手写计算/答题空白；"
+        "2) 判断学科（数学/物理/化学/英语/生物/语文/其他）；"
+        "3) 公式用普通字符和 Unicode（如 x²、√3、≤），不要 LaTeX。\n"
+        "只输出 JSON，不要解释：{\"subject\":\"数学\",\"original\":\"题干原文\"}"
+    )
+    if subject_hint:
+        prompt += "\n提示：用户已选学科为「%s」，可以纠正。" % subject_hint
+    payload = {
+        "model": cfg.get("model") or "deepseek-flash",
+        "messages": [{
+            "role": "user",
+            "content": [
+                {"type": "image_url", "image_url": {"url": uri}},
+                {"type": "text", "text": prompt},
+            ],
+        }],
+        "max_tokens": 900,
+    }
+    try:
+        req = urllib.request.Request(
+            (cfg.get("base_url") or "https://api.deepseek.com").rstrip("/") + "/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=120) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        content = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+        mt = None
+        import re as _re
+        m = _re.search(r"\{[\s\S]*\}", content)
+        if m:
+            try:
+                mt = json.loads(m.group(0))
+            except BaseException:
+                mt = None
+        if not mt:
+            return {"ok": False, "error": "AI 没返回可解析的 JSON", "raw": content[:300]}
+        subj = (mt.get("subject") or "").strip()
+        orig = (mt.get("original") or "").strip()
+        return {"ok": True, "subject": subj, "original": orig}
+    except Exception as ex:
+        return {"ok": False, "error": str(ex)[:200]}
+
 # ---------- 手机上传页面 ----------
 PHONE_HTML = """<!doctype html><html lang=zh><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -768,6 +872,10 @@ class H(BaseHTTPRequestHandler):
                 obj = json.loads(body.decode("utf-8") or "{}")
                 on = _set_autostart(bool(obj.get("on")))
                 self._json({"ok": True, "on": on})
+            elif p == "/api/ai/config":
+                c = _ai_cfg()
+                c["api_key"] = (c.get("api_key") or "")[:8] + "…" if c.get("api_key") else ""
+                self._json(c)
             elif p == "/api/cardheight":
                 obj = json.loads(body.decode("utf-8") or "{}")
                 eid = obj.get("id")
@@ -779,6 +887,46 @@ class H(BaseHTTPRequestHandler):
                         break
                 _save_errs(rows)
                 self._json({"ok": True, "h": h})
+            elif p == "/api/ai/config":
+                obj = json.loads(body.decode("utf-8") or "{}")
+                cfg = _ai_cfg()
+                for k in ("api_key", "base_url", "model"):
+                    if obj.get(k):
+                        cfg[k] = obj[k]
+                _ai_save_cfg(cfg)
+                self._json({"ok": True})
+            elif p == "/api/ocr":
+                obj = json.loads(body.decode("utf-8") or "{}")
+                eid = obj.get("id")
+                fn = obj.get("file")
+                subj_hint = obj.get("subject") or ""
+                if not fn and eid:
+                    for e in _errs():
+                        if _key(e) == eid:
+                            imgs = e.get("images") or []
+                            fn = imgs[0] if imgs else ""
+                            subj_hint = e.get("subject") or subj_hint
+                            break
+                if not fn:
+                    self._json({"ok": False, "error": "没有图片"}, 400)
+                    return
+                res = _ai_ocr(fn, subj_hint)
+                if res.get("ok") and eid:
+                    rows = _errs()
+                    for e in rows:
+                        if _key(e) == eid:
+                            if res.get("original"):
+                                e["original"] = res["original"]
+                            if res.get("subject"):
+                                old_sub = e.get("subject") or ""
+                                e["subject"] = res["subject"]
+                                if old_sub != res["subject"]:
+                                    e["no"] = _next_no([x for x in rows if x is not e], res["subject"])
+                                    e["code"] = _make_code(res["subject"], e["no"])
+                            break
+                    _save_errs(rows)
+                    res["code"] = None
+                self._json(res)
             elif p == "/api/notes/add":
                 obj = json.loads(body.decode("utf-8") or "{}")
                 import time as _t
@@ -827,6 +975,27 @@ class H(BaseHTTPRequestHandler):
                     rec = _new_error({"subject": subj, "images": [fn]})
                     res["code"] = rec.get("code")
                     res["no"] = rec.get("no")
+                    # 后台自动 AI 识别（不阻塞手机上传）
+                    def _bg(rec_id=rec.get("event_id"), f=fn, hint=subj):
+                        try:
+                            time.sleep(0.5)
+                            r = _ai_ocr(f, hint)
+                            if not r.get("ok"):
+                                return
+                            rows = _errs()
+                            for e in rows:
+                                if str(e.get("event_id")) == str(rec_id):
+                                    if r.get("original"):
+                                        e["original"] = r["original"]
+                                    if r.get("subject") and r["subject"] != (e.get("subject") or ""):
+                                        e["subject"] = r["subject"]
+                                        e["no"] = _next_no([x for x in rows if x is not e], r["subject"])
+                                        e["code"] = _make_code(r["subject"], e["no"])
+                                    break
+                            _save_errs(rows)
+                        except BaseException:
+                            pass
+                    threading.Thread(target=_bg, daemon=True).start()
                 self._json(res)
             elif p == "/api/create":
                 obj = json.loads(body.decode("utf-8") or "{}")

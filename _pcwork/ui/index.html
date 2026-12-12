@@ -359,6 +359,10 @@ tr.row:hover td{background:var(--panel2)}
   <div class="modal">
     <h2>编辑错题 <span class="no" id="m_no"></span></h2>
     <div id="m_imgs" class="modal-imgs"></div>
+    <div style="margin-bottom:12px">
+      <button class="btn" id="m_ai" onclick="aiRecognize()">🤖 AI 重新识别（抓原题 / 判学科）</button>
+      <span id="m_aitip" style="font-size:12px;color:var(--muted);margin-left:10px"></span>
+    </div>
     <div class="grid2">
       <div class="field"><label>学科</label><input type="text" id="m_subject" style="width:100%"></div>
       <div class="field"><label>状态</label>
@@ -485,10 +489,37 @@ function openEdit(id) {
   $('m_answer').value = e.answer || '';
   const box = $('m_imgs');
   box.innerHTML = (e.imgs || []).map(u => `<img src="${u}">`).join('');
+  const _at = $('m_aitip'); if (_at) _at.textContent = '';
   $('mask').classList.add('on');
 }
 
 function closeModal() { $('mask').classList.remove('on'); curId = null; }
+
+async function aiRecognize() {
+  if (!curId) return;
+  const tip = $('m_aitip');
+  const btn = $('m_ai');
+  tip.textContent = '识别中…';
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/ocr', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: curId, subject: $('m_subject').value })
+    });
+    const j = await r.json();
+    if (j.ok) {
+      if (j.original) $('m_original').value = j.original;
+      if (j.subject) $('m_subject').value = j.subject;
+      tip.textContent = '✅ 已识别，检查后点保存';
+    } else {
+      tip.textContent = '❌ ' + (j.error || '识别失败');
+    }
+  } catch (e) {
+    tip.textContent = '❌ ' + e;
+  } finally {
+    btn.disabled = false;
+  }
+}
 
 async function saveCur() {
   const fields = {
