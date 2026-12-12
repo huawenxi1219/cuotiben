@@ -21,6 +21,11 @@ import urllib.parse
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+try:
+    sys.stdout.reconfigure(line_buffering=True)
+except BaseException:
+    pass
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
@@ -1116,20 +1121,27 @@ class H(BaseHTTPRequestHandler):
                                 time.sleep(0.5)
                                 r = _ai_ocr(f, hint)
                                 if not r.get("ok"):
+                                    print("[OCR] 第一次失败 %s: %s，重试" % (f, r.get("error")))
+                                    time.sleep(1.5)
+                                    r = _ai_ocr(f, hint)
+                                if not r.get("ok"):
+                                    print("[OCR] 最终失败 %s: %s" % (f, r.get("error")))
                                     return
-                                rows = _errs()
-                                for e in rows:
-                                    if str(e.get("event_id")) == str(rec_id):
-                                        if r.get("original"):
-                                            e["original"] = r["original"]
-                                        if r.get("subject") and r["subject"] != (e.get("subject") or ""):
-                                            e["subject"] = r["subject"]
-                                            e["no"] = _next_no([x for x in rows if x is not e], r["subject"])
-                                            e["code"] = _make_code(r["subject"], e["no"])
-                                        break
-                                _save_errs(rows)
-                            except BaseException:
-                                pass
+                                with _DATA_LOCK:   # 后台线程也要加锁，避免并发 OCR 互相覆盖
+                                    rows = _errs()
+                                    for e in rows:
+                                        if str(e.get("event_id")) == str(rec_id):
+                                            if r.get("original"):
+                                                e["original"] = r["original"]
+                                            if r.get("subject") and r["subject"] != (e.get("subject") or ""):
+                                                e["subject"] = r["subject"]
+                                                e["no"] = _free_no([x for x in rows if x is not e], r["subject"])
+                                                e["code"] = _make_code(r["subject"], e["no"])
+                                            break
+                                    _save_errs(rows)
+                                print("[OCR] 完成 %s" % f)
+                            except BaseException as _be:
+                                print("[OCR] 异常 %s: %s" % (f, _be))
                         threading.Thread(target=_bg, daemon=True).start()
                     self._json(res)
                 elif p == "/api/create":
