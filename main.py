@@ -11069,7 +11069,7 @@ def main(page: ft.Page):
                     pass
 
             _lan_auto_sw.on_change = _on_lan_auto
-            _lan_status = ft.Text("未开启（电脑上点一下「开启电脑端服务」）", size=12, color=C_TEXT2)
+            _lan_status = ft.Text("自动同步已开启，打开 App 会自动连电脑", size=12, color=C_TEXT2)
 
             def _lan_start(e=None):
                 if lan_sync is None:
@@ -11107,30 +11107,36 @@ def main(page: ft.Page):
                 page.update()
 
                 def _job():
-                    try:
-                        h = host
-                        if not h:
-                            # 没填 IP → 自动在局域网里找电脑
-                            try:
-                                _lan_status.value = "🔍 正在自动查找电脑…"
-                                page.update()
-                            except BaseException:
-                                pass
-                            d = lan_sync.discover()
-                            h = d.get("host")
+                    last_err = ""
+                    for attempt in (1, 2):
+                        try:
+                            h = host
                             if not h:
-                                _lan_status.value = "❌ 没找到电脑：确认电脑开着工作台、同一 Wi-Fi"
-                                _lan_status.color = "#EF5350"
-                                page.update()
-                                return
-                            _lan_host_input.value = h
-                        r = lan_sync.sync_both(h, lan_sync.LAN_PORT, DATA_DIR)
-                        _lan_status.value = ("✅ 同步完成：从电脑拉取 +%d 条，本地共 %d 条错题"
-                                             % (r["pulled"]["added"], r["pulled"]["total"]))
-                        _lan_status.color = "#81C784"
-                    except Exception as ex:
-                        _lan_status.value = f"❌ 同步失败：{str(ex)[:70]}"
-                        _lan_status.color = "#EF5350"
+                                try:
+                                    _lan_status.value = "🔍 正在查找电脑…"
+                                    page.update()
+                                except BaseException:
+                                    pass
+                                d = lan_sync.discover()
+                                h = d.get("host") or ""
+                            if not h:
+                                last_err = "没找到电脑"
+                                if attempt == 1:
+                                    continue
+                                break
+                            r = lan_sync.sync_both(h, lan_sync.LAN_PORT, DATA_DIR)
+                            _lan_status.value = ("✅ 已同步：从电脑拿到 %d 条，本地共 %d 条"
+                                                 % (r["pulled"]["added"], r["pulled"]["total"]))
+                            _lan_status.color = "#81C784"
+                            page.update()
+                            return
+                        except Exception as ex:
+                            last_err = str(ex)[:60]
+                            if attempt == 1:
+                                time.sleep(1.0)
+                    _lan_status.value = ("❌ 没连上电脑（%s）\n"
+                                         "检查：①电脑开着 ②同一个 Wi-Fi ③电脑防火墙允许" % last_err)
+                    _lan_status.color = "#EF5350"
                     try:
                         page.update()
                     except BaseException:
@@ -11221,20 +11227,12 @@ def main(page: ft.Page):
                 ], spacing=10, wrap=True),
                 backup_status,
                 ft.Divider(),
-                ft.Text("🔗 局域网同步（电脑 ↔ 手机）", size=18, weight=ft.FontWeight.BOLD),
-                ft.Text("同一 Wi-Fi 下：电脑开着工作台，手机会自动找到它；找不到再手动填 IP", size=12, color=C_TEXT2),
-                ft.Row([
-                    ft.ElevatedButton("🖥 开启电脑端服务", icon=ft.Icons.WIFI_TETHERING,
-                                      on_click=lambda e: _lan_start(e)),
-                    ft.ElevatedButton("⏹ 停止服务", icon=ft.Icons.STOP,
-                                      on_click=lambda e: _lan_stop(e)),
-                ], spacing=8, wrap=True),
-                ft.Row([
-                    _lan_host_input,
-                    ft.ElevatedButton("🔄 连接电脑同步", icon=ft.Icons.SYNC,
-                                      on_click=lambda e: _lan_sync(e)),
-                ], spacing=8, wrap=True),
+                ft.Text("🔗 和电脑同步", size=18, weight=ft.FontWeight.BOLD),
+                ft.Text("同一 Wi-Fi 下自动同步，一般不用管", size=12, color=C_TEXT2),
                 _lan_auto_sw,
+                ft.ElevatedButton("🔄 立即同步一次", icon=ft.Icons.SYNC,
+                                  on_click=lambda e: _lan_sync(e),
+                                  bgcolor="#7AA2F7", color="#0B0D14"),
                 _lan_status,
                 ft.Container(height=20),
             ], spacing=20, scroll=ft.ScrollMode.AUTO,
