@@ -108,6 +108,18 @@ tr.row:hover td{background:var(--panel2)}
 .preview-bar{height:40px;background:#1B1E2B;display:flex;align-items:center;
   justify-content:space-between;padding:0 14px;font-size:12px;color:var(--muted)}
 .preview-wrap iframe{flex:1;border:0;width:100%;background:#fff;min-height:520px}
+/* 错题照片/标签 */
+.rowthumb{width:44px;height:44px;object-fit:cover;border-radius:8px;display:block;background:#0b0c11}
+.tagchip{display:inline-block;font-size:11px;color:#9DB2FF;background:rgba(122,162,247,.14);
+  border-radius:6px;padding:1px 7px;margin-left:5px}
+.modal-imgs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.modal-imgs img{max-width:220px;max-height:220px;border-radius:10px;border:1px solid var(--line)}
+/* 笔记本 */
+.note-list{max-height:62vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.note-item{background:#14161F;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.note-item .head{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+.note-item .body{font-size:13px;color:var(--text);white-space:pre-wrap;margin-top:4px}
+.note-item .del{color:#FF8A80;cursor:pointer;font-size:12px}
 /* 拍照导入 */
 .import-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
 .dropzone{
@@ -165,6 +177,7 @@ tr.row:hover td{background:var(--panel2)}
   </div>
   <nav>
     <div class="nav-item active" data-view="errors"><span class="ico">📋</span>错题本</div>
+    <div class="nav-item" data-view="notes"><span class="ico">📓</span>笔记本</div>
     <div class="nav-item" data-view="import"><span class="ico">📷</span>拍照导入</div>
     <div class="nav-item" data-view="print"><span class="ico">🖨</span>排版打印</div>
     <div class="nav-item" data-view="sync"><span class="ico">🔗</span>手机同步</div>
@@ -194,17 +207,36 @@ tr.row:hover td{background:var(--panel2)}
       </select>
       <label class="chip" id="onlyUnprinted">只看未打印</label>
       <div style="flex:1"></div>
+      <button class="btn" onclick="window.location='/api/export/archive'">⬇ 导出档案</button>
       <button class="btn" onclick="loadState()">↻ 刷新</button>
     </div>
     <table>
       <thead><tr>
         <th style="width:64px">编号</th><th style="width:76px">学科</th>
+        <th style="width:64px">照片</th>
         <th>题干</th><th style="width:92px">状态</th>
         <th style="width:120px">时间</th><th style="width:96px">操作</th>
       </tr></thead>
       <tbody id="rows"></tbody>
     </table>
     <div class="empty" id="emptyTip" style="display:none"><div style="font-size:44px;margin-bottom:12px">📥</div>还没有错题<br><span style="font-size:12px">手机拍完，打开 App 就会自动同步过来</span></div>
+  </section>
+
+  <!-- 笔记本 -->
+  <section class="view" id="view-notes">
+    <div class="import-grid">
+      <div class="panel">
+        <h3>写一条笔记</h3>
+        <div class="field"><label>学科</label><input type="text" id="n_subject" value="数学" style="width:100%"></div>
+        <div class="field"><label>内容</label><textarea id="n_content" style="min-height:120px"></textarea></div>
+        <button class="btn primary" style="width:100%" onclick="addNote()">💾 保存笔记</button>
+        <p id="noteTip" style="font-size:12px;color:var(--muted);margin-top:8px"></p>
+      </div>
+      <div class="panel">
+        <h3>全部笔记 <span id="noteCount" style="color:var(--accent)"></span></h3>
+        <div id="noteList" class="note-list"></div>
+      </div>
+    </div>
   </section>
 
   <!-- 拍照导入 -->
@@ -322,6 +354,7 @@ tr.row:hover td{background:var(--panel2)}
 <div class="mask" id="mask">
   <div class="modal">
     <h2>编辑错题 <span class="no" id="m_no"></span></h2>
+    <div id="m_imgs" class="modal-imgs"></div>
     <div class="grid2">
       <div class="field"><label>学科</label><input type="text" id="m_subject" style="width:100%"></div>
       <div class="field"><label>状态</label>
@@ -365,8 +398,10 @@ async function loadState() {
   $('statTotal').textContent = STATE.total;
   $('statSubj').textContent = Object.entries(STATE.subjects)
     .map(([k, v]) => k + ' ' + v).join(' · ') || '—';
-  $('syncAddr').textContent = 'http://' + (STATE.lan_ip || '—') + ':8766';
-  $('syncIpText').textContent = STATE.lan_ip || '—';
+  const sa = document.getElementById('syncAddr');
+  if (sa) sa.textContent = 'http://' + (STATE.lan_ip || '—') + ':8766';
+  const si = document.getElementById('syncIpText');
+  if (si) si.textContent = STATE.lan_ip || '—';
   renderChips();
   renderSubjectSelect();
   renderRows();
@@ -404,17 +439,26 @@ function renderRows() {
   });
   $('emptyTip').style.display = rows.length ? 'none' : 'block';
   const cls = s => s === '已解决' ? 'ok' : (s === '待查' ? 'warn' : 'bad');
-  $('rows').innerHTML = rows.map(e => `
+  $('rows').innerHTML = rows.map(e => {
+    const thumb = (e.imgs && e.imgs.length)
+      ? `<img class="rowthumb" src="${e.imgs[0]}">`
+      : '<span style="color:#3A4159">—</span>';
+    const tags = (e.tags && e.tags.length)
+      ? ' ' + e.tags.slice(0, 3).map(x => `<span class="tagchip">${esc(x)}</span>`).join('')
+      : '';
+    return `
     <tr class="row" data-id="${e.id}">
       <td class="no">${String(e.no || '').padStart(3, '0')}</td>
       <td class="subj">${e.subject || ''}</td>
-      <td class="title-cell" title="${esc(e.title)}">${esc(e.title)}</td>
+      <td>${thumb}</td>
+      <td class="title-cell" title="${esc(e.title)}">${esc(e.title)}${tags}</td>
       <td><span class="badge ${cls(e.status)}">${e.status}</span></td>
       <td style="color:var(--muted);font-size:12px">${e.time || ''}</td>
       <td><button class="btn ghost" style="padding:4px 10px;font-size:12px"
             onclick="event.stopPropagation();togglePrinted('${e.id}',${!e.printed})">
             ${e.printed ? '✓已印' : '未印'}</button></td>
-    </tr>`).join('');
+    </tr>`;
+  }).join('');
   $('rows').querySelectorAll('tr.row').forEach(tr => {
     tr.onclick = () => openEdit(tr.dataset.id);
   });
@@ -435,6 +479,8 @@ function openEdit(id) {
   $('m_mistake').value = e.mistake || '';
   $('m_idea').value = e.idea || '';
   $('m_answer').value = e.answer || '';
+  const box = $('m_imgs');
+  box.innerHTML = (e.imgs || []).map(u => `<img src="${u}">`).join('');
   $('mask').classList.add('on');
 }
 
@@ -522,18 +568,61 @@ function switchView(name) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   const v = document.getElementById('view-' + name);
   if (v) v.classList.add('active');
-  const titles = { errors: '错题本', import: '拍照导入', print: '排版打印', sync: '手机同步' };
-  const hints = { errors: '点击任意一行可编辑', import: '照片拖进来 → 填内容 → 保存', print: '左边调设置，右边实时看效果', sync: '同一 Wi-Fi 下手机无线同步' };
+  const titles = { errors: '错题本', notes: '笔记本', import: '拍照导入', print: '排版打印', sync: '手机同步' };
+  const hints = { errors: '点击任意一行可编辑', notes: '随手记，按学科归档', import: '照片拖进来 → 填内容 → 保存', print: '左边调设置，右边实时看效果', sync: '同一 Wi-Fi 下手机无线同步' };
   document.getElementById('viewTitle').textContent = titles[name] || '';
   document.getElementById('viewHint').textContent = hints[name] || '';
   if (name === 'print') refreshPreview();
   if (name === 'import') { initPhoneUrl(); pollPending(); }
+  if (name === 'notes') loadNotes();
   if (name === 'sync') loadAutostart();
   try { location.hash = name; } catch (e) {}
 }
 document.querySelectorAll('.nav-item').forEach(el => {
   el.onclick = () => switchView(el.dataset.view);
 });
+
+// ===== 笔记本 =====
+async function loadNotes() {
+  try {
+    const r = await fetch('/api/notes');
+    const j = await r.json();
+    const box = document.getElementById('noteList');
+    const cnt = document.getElementById('noteCount');
+    if (cnt) cnt.textContent = j.total ? '(' + j.total + ')' : '';
+    if (!box) return;
+    if (!j.notes.length) {
+      box.innerHTML = '<div style="color:var(--muted);text-align:center;padding:30px 0">还没有笔记</div>';
+      return;
+    }
+    box.innerHTML = j.notes.slice().reverse().map(n => `
+      <div class="note-item">
+        <div class="head"><span>${esc(n.subject || '')} · ${esc(n.time || '')}</span>
+          <span class="del" onclick="delNote('${n.id}')">删除</span></div>
+        <div class="body">${esc(n.content)}</div>
+      </div>`).join('');
+  } catch (e) {}
+}
+async function addNote() {
+  const tip = document.getElementById('noteTip');
+  const content = document.getElementById('n_content').value.trim();
+  if (!content) { tip.textContent = '写点内容再保存'; return; }
+  await fetch('/api/notes/add', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ subject: document.getElementById('n_subject').value.trim(), content })
+  });
+  document.getElementById('n_content').value = '';
+  tip.textContent = '✅ 已保存';
+  loadNotes();
+}
+async function delNote(id) {
+  if (!confirm('删除这条笔记？')) return;
+  await fetch('/api/notes/delete', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id })
+  });
+  loadNotes();
+}
 
 // ===== 拍照导入 =====
 let pending = [];      // [{file, url}]
@@ -674,6 +763,7 @@ $('onlyUnprinted').onclick = () => {
 $('mask').onclick = (e) => { if (e.target.id === 'mask') closeModal(); };
 
 loadState();
+loadNotes();
 setInterval(() => { if (document.querySelector('.nav-item.active').dataset.view === 'errors') loadState(); }, 15000);
 </script>
 </body>

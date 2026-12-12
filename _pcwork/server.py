@@ -110,6 +110,9 @@ def _payload():
                 "status": e.get("status") or "未解决",
                 "time": e.get("time") or "",
                 "printed": bool(e.get("printed")),
+                "tags": e.get("tags") or [],
+                "images": [x for x in (e.get("images") or []) if isinstance(x, str)],
+                "imgs": ["/img/" + x for x in (e.get("images") or []) if isinstance(x, str)],
             }
             for e in rows
         ],
@@ -196,6 +199,53 @@ def _new_error(fields):
     rows.append(rec)
     _save_errs(rows)
     return rec
+
+
+# ---------- 笔记本 ----------
+def _notes_path():
+    return os.path.join(DATA_DIR, "notes.jsonl")
+
+
+def _notes():
+    rows = []
+    p = _notes_path()
+    if not os.path.exists(p):
+        return rows
+    with io.open(p, encoding="utf-8-sig") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rows.append(json.loads(line))
+            except BaseException:
+                pass
+    rows.sort(key=lambda x: x.get("timestamp") or 0)
+    return rows
+
+
+def _save_notes(rows):
+    p = _notes_path()
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = p + ".tmp"
+    with io.open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    os.replace(tmp, p)
+
+
+def _note_payload():
+    rows = _notes()
+    out = []
+    for n in rows:
+        out.append({
+            "id": str(n.get("event_id") or ("n-%s" % (n.get("timestamp") or 0))),
+            "subject": n.get("subject") or "",
+            "content": n.get("content") or "",
+            "tags": n.get("tags") or [],
+            "time": n.get("time") or "",
+        })
+    return {"notes": out, "total": len(out)}
 
 # ---------- 导出 ----------
 def _opts(q):
@@ -571,7 +621,7 @@ class H(BaseHTTPRequestHandler):
             if p in ("/", "/index.html"):
                 if os.path.exists(UI_FILE):
                     with open(UI_FILE, "rb") as f:
-                        self._send(f.read(), "text/html; charset=utf-8")
+                        self._send(f.read(), "text/html; charset=utf-8", 200, {"Cache-Control": "no-store, must-revalidate"})
                 else:
                     self._send("<h1>缺少 ui/index.html</h1>", "text/html; charset=utf-8", 500)
             elif p == "/api/state":
@@ -595,11 +645,13 @@ class H(BaseHTTPRequestHandler):
             elif p == "/lan/export":
                 self._send(lan_sync.build_zip(DATA_DIR) if lan_sync else b"", "application/zip")
             elif p in ("/phone", "/phone/"):
-                self._send(PHONE_HTML, "text/html; charset=utf-8")
+                self._send(PHONE_HTML, "text/html; charset=utf-8", 200, {"Cache-Control": "no-store, must-revalidate"})
             elif p == "/phone/manifest.json":
                 self._send(PHONE_MANIFEST, "application/manifest+json; charset=utf-8")
             elif p == "/phone/icon.png":
                 self._send(_phone_icon_png(), "image/png")
+            elif p == "/api/notes":
+                self._json(_note_payload())
             elif p == "/api/pending":
                 self._json({"files": _pending_images()})
             elif p == "/qr.png":
@@ -658,6 +710,43 @@ class H(BaseHTTPRequestHandler):
                 obj = json.loads(body.decode("utf-8") or "{}")
                 on = _set_autostart(bool(obj.get("on")))
                 self._json({"ok": True, "on": on})
+            elif p == "/api/notes/add":
+                obj = json.loads(body.decode("utf-8") or "{}")
+                import time as _t
+                rows = _notes()
+                rows.append({
+                    "type": "note",
+                    "subject": obj.get("subject") or "",
+                    "content": obj.get("content") or "",
+                    "tags": obj.get("tags") or [],
+                    "timestamp": int(_t.time() * 1000),
+                    "time": _t.strftime("%Y-%m-%d %H:%M"),
+                    "event_id": "npc-%d" % int(_t.time() * 1000),
+                })
+                _save_notes(rows)
+                self._json({"ok": True})
+            elif p == "/api/notes/delete":
+                obj = json.loads(body.decode("utf-8") or "{}")
+                nid = obj.get("id")
+                rows = [n for n in _notes() if str(n.get("event_id")) != str(nid)]
+                _save_notes(rows)
+                self._json({"ok": True})
+            elif p == "/api/export/archive":
+                rows = _errs()
+                lines = ["# 池鱼错题本档案\n"]
+                for e in rows:
+                    lines.append("## %03d %s %s" % (int(e.get("no") or 0), e.get("subject") or "", e.get("status") or ""))
+                    lines.append("- 题干：" + (e.get("original") or ""))
+                    if e.get("mistake"):
+                        lines.append("- 错因：" + e.get("mistake"))
+                    if e.get("idea"):
+                        lines.append("- 我的理解：" + e.get("idea"))
+                    if e.get("answer"):
+                        lines.append("- 答案：" + e.get("answer"))
+                    lines.append("")
+                data = "\n".join(lines).encode("utf-8")
+                self._send(data, "text/markdown; charset=utf-8", 200,
+                           {"Content-Disposition": "attachment; filename*=UTF-8''%s" % urllib.parse.quote("错题档案.md")})
             elif p == "/api/upload":
                 q = urllib.parse.parse_qs(u.query)
                 name = (q.get("name") or [""])[0]
