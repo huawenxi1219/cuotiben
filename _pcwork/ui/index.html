@@ -126,6 +126,8 @@ tr.row:hover td{background:var(--panel2)}
 .field textarea{width:100%;min-height:62px;background:#12141D;border:1px solid var(--line);
   color:var(--text);border-radius:10px;padding:10px 12px;font:13px/1.6 inherit;resize:vertical;outline:none}
 .field textarea:focus{border-color:var(--accent)}
+.phone-box{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03)}
 /* 同步页 */
 .sync-hero{max-width:760px}
 .sync-big{font-size:30px;font-weight:700;letter-spacing:1px;color:#fff;
@@ -215,8 +217,15 @@ tr.row:hover td{background:var(--panel2)}
         </div>
         <input type="file" id="fileInput" accept="image/*" multiple style="display:none">
         <div class="thumbs" id="thumbs"></div>
-        <p style="font-size:12px;color:var(--muted);margin-top:10px">
-          提示：手机拍照后用数据线拷到电脑任意文件夹，再拖进来即可。
+        <div class="phone-box">
+          <div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:6px">手机扫码打开 → 拍照自动传到这里</div>
+            <div style="font-family:Consolas,monospace;font-size:15px;color:#DCE6FF" id="phoneUrl">—</div>
+          </div>
+          <img id="qrImg" style="width:92px;height:92px;border-radius:8px;background:#fff;padding:4px">
+        </div>
+        <p style="font-size:12px;color:var(--muted);margin-top:8px">
+          也可以：手机照片用数据线拷到电脑，再拖进上面方框。
         </p>
       </div>
       <div class="panel">
@@ -518,6 +527,7 @@ function switchView(name) {
   document.getElementById('viewTitle').textContent = titles[name] || '';
   document.getElementById('viewHint').textContent = hints[name] || '';
   if (name === 'print') refreshPreview();
+  if (name === 'import') { initPhoneUrl(); pollPending(); }
   if (name === 'sync') loadAutostart();
   try { location.hash = name; } catch (e) {}
 }
@@ -580,6 +590,40 @@ function renderThumbs() {
     };
   });
 }
+
+// 手机扫码地址 + 轮询新照片
+let seenFiles = new Set();
+function initPhoneUrl() {
+  const ip = STATE.lan_ip || '127.0.0.1';
+  const url = 'http://' + ip + ':8766/phone';
+  const el = document.getElementById('phoneUrl');
+  if (el) el.textContent = url;
+  const qr = document.getElementById('qrImg');
+  if (qr) qr.src = '/qr.png?text=' + encodeURIComponent(url);
+}
+async function pollPending() {
+  try {
+    const r = await fetch('/api/pending');
+    const j = await r.json();
+    let added = false;
+    for (const f of (j.files || [])) {
+      if (seenFiles.has(f.file)) continue;
+      seenFiles.add(f.file);
+      pending.push({ file: f.file, url: f.url });
+      added = true;
+    }
+    if (added) {
+      if (selIdx < 0) selIdx = 0;
+      renderThumbs();
+      const tip = document.getElementById('importTip');
+      if (tip) tip.textContent = '📥 手机传过来 ' + pending.length + ' 张';
+    }
+  } catch (e) {}
+}
+setInterval(() => {
+  const v = document.getElementById('view-import');
+  if (v && v.classList.contains('active')) { initPhoneUrl(); pollPending(); }
+}, 3000);
 
 async function saveImport() {
   const tip = document.getElementById('importTip');

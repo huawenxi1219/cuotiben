@@ -275,6 +275,99 @@ def _beacon_loop(port):
             pass
         time.sleep(2)
 
+
+# ---------- 手机上传页面 ----------
+PHONE_HTML = """<!doctype html><html lang=zh><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>拍照上传到电脑</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0F1017;color:#E8EBF5;font:16px/1.6 -apple-system,"Microsoft YaHei",sans-serif;padding:18px}
+h1{font-size:20px;margin:6px 0 4px}
+p.sub{color:#8B93A7;font-size:13px;margin:0 0 18px}
+.big{display:flex;width:100%;box-sizing:border-box;align-items:center;justify-content:center;gap:10px;height:88px;border-radius:18px;
+  background:#1781FF;color:#fff;font-size:22px;font-weight:700;margin-bottom:14px;cursor:pointer}
+.big.alt{background:#1D2030;border:1px solid #2A3040;color:#DCE6FF}
+.big:active{filter:brightness(.9)}
+#log{margin-top:14px;font-size:14px;color:#8B93A7;white-space:pre-wrap}
+.item{display:flex;align-items:center;gap:10px;background:#171926;border:1px solid #262A3A;
+  border-radius:12px;padding:8px;margin-top:8px;font-size:13px}
+.item img{width:48px;height:48px;object-fit:cover;border-radius:8px}
+.ok{color:#9ECE6A}.bad{color:#EF5350}
+</style></head><body>
+<h1>拍照上传到电脑</h1>
+<p class=sub>拍完自动传到电脑的「拍照导入」里，不用数据线</p>
+<label class=big>📷 拍照<input id=f1 type=file accept="image/*" capture=environment hidden></label>
+<label class=big alt>🖼 从相册选（可多选）<input id=f2 type=file accept="image/*" multiple hidden></label>
+<div id=log></div>
+<script>
+const log = document.getElementById('log');
+let sent = 0;
+async function upload(files) {
+  for (const f of files) {
+    if (!f.type.startsWith('image/')) continue;
+    log.textContent = '正在上传 ' + f.name + ' …';
+    try {
+      const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name) + '&src=phone', { method:'POST', body:f });
+      const j = await r.json();
+      if (j.ok) {
+        sent++;
+        const d = document.createElement('div');
+        d.className = 'item';
+        d.innerHTML = '<img src="' + j.url + '"><span>已上传：' + f.name + '</span>';
+        log.textContent = '✅ 已传 ' + sent + ' 张，回电脑的「拍照导入」里看';
+        document.body.appendChild(d);
+      } else { log.textContent = '❌ 上传失败'; }
+    } catch (e) { log.textContent = '❌ 连不上电脑：' + e; }
+  }
+}
+for (const id of ['f1','f2']) {
+  const el = document.getElementById(id);
+  el.onchange = () => { if (el.files && el.files.length) upload(el.files); el.value = ''; };
+}
+</script></body></html>"""
+
+
+def _pending_images():
+    """images 目录里还没被任何错题引用的图片（最近 30 分钟）。"""
+    import time as _t
+    used = set()
+    for e in _errs():
+        for x in (e.get("images") or []):
+            if isinstance(x, str):
+                used.add(x)
+    out = []
+    try:
+        d = _img_dir()
+        now = _t.time()
+        for fn in os.listdir(d):
+            if fn.startswith(".") or fn in used:
+                continue
+            p = os.path.join(d, fn)
+            try:
+                mt = os.path.getmtime(p)
+            except BaseException:
+                continue
+            if now - mt > 1800:
+                continue
+            out.append({"file": fn, "url": "/img/" + fn, "mtime": int(mt)})
+    except BaseException:
+        pass
+    out.sort(key=lambda x: x["mtime"], reverse=True)
+    return out[:40]
+
+
+def _qr_png(text):
+    try:
+        import qrcode
+        import io as _io
+        img = qrcode.make(text)
+        buf = _io.BytesIO()
+        img.save(buf, format="PNG")
+        return buf.getvalue()
+    except BaseException:
+        return b""
+
 # ---------- 开机自启 ----------
 def _startup_dir():
     return os.path.join(os.environ.get("APPDATA", ""),
@@ -364,6 +457,18 @@ class H(BaseHTTPRequestHandler):
                 self._json({"ok": True, "name": "池鱼Study电脑端", "errors": len(_errs()), "ip": _lan_ip()})
             elif p == "/lan/export":
                 self._send(lan_sync.build_zip(DATA_DIR) if lan_sync else b"", "application/zip")
+            elif p in ("/phone", "/phone/"):
+                self._send(PHONE_HTML, "text/html; charset=utf-8")
+            elif p == "/api/pending":
+                self._json({"files": _pending_images()})
+            elif p == "/qr.png":
+                q = urllib.parse.parse_qs(u.query)
+                txt = (q.get("text") or [""])[0]
+                data = _qr_png(txt)
+                if data:
+                    self._send(data, "image/png")
+                else:
+                    self._json({"error": "qr unavailable"}, 500)
             elif p.startswith("/img/"):
                 fn = urllib.parse.unquote(p[5:])
                 fp = os.path.join(_img_dir(), fn)
