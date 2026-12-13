@@ -1208,6 +1208,9 @@ class H(BaseHTTPRequestHandler):
                                 e["block_w"] = 0
                             if obj.get("w") is not None:
                                 vw = float(obj["w"] or 0)
+                                # 宽度变了，旧高度不再适用 → 清掉让它按内容重算
+                                e.pop("block_h", None)
+                                e.pop("card_h", None)
                                 if vw < 0:
                                     e["wide"] = "half"
                                     e["block_w"] = 0
