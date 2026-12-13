@@ -11,6 +11,17 @@ PASS = []
 FAIL = []
 
 
+_UPLOADED = []
+
+
+def _cleanup_upload():
+    for fn in _UPLOADED:
+        try:
+            post("/api/image/delete", {"file": fn})
+        except BaseException:
+            pass
+
+
 def check(name, fn):
     try:
         fn()
@@ -262,6 +273,7 @@ tests = [
 for name, fn in tests:
     check(name, fn)
 
+_cleanup_upload()
 print("=" * 50)
 print("通过 %d / %d" % (len(PASS), len(tests)))
 if FAIL:

@@ -225,11 +225,15 @@ class Layout:
         return chosen
 
     def _stretch(self, pages):
-        """同页所有卡片等高，并撑满整页：拖大一张时页内题数不变，只微调字号。"""
+        """同页卡片等高并撑满整页；末页不满、或有人手动调过高度时保持原样。"""
         H = self.avail_h
         G = self.card_gap
-        for pg in pages:
+        total_pages = len(pages)
+        for pidx, pg in enumerate(pages):
             if not pg:
+                continue
+            # 有人手动调过高度 → 不均分（尊重手动）
+            if any(b["e"].get("block_h") or b["e"].get("card_h") for b in pg):
                 continue
             ys = sorted(set(round(b["y"], 1) for b in pg))
             groups = []
@@ -237,6 +241,16 @@ class Layout:
                 groups.append([b for b in pg if round(b["y"], 1) == ry])
             n = len(groups)
             if n == 0:
+                continue
+            # 末页没排满 per_page → 不硬撑满整页
+            if self.per_page and pidx == total_pages - 1 and n < self.per_page:
+                y = 0.0
+                for grp in groups:
+                    hh = max(b["h"] for b in grp)
+                    for b in grp:
+                        b["y"] = y
+                        b["h"] = hh
+                    y += hh + G
                 continue
             target = (H - G * (n - 1)) / n
             heights = [max(target, max(b["h"] for b in grp)) for grp in groups]
@@ -358,10 +372,10 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
 .wm { position:absolute; left:50%%; top:50%%; transform:translate(-50%%,-50%%) rotate(-17deg);
       font-size:66pt; font-weight:bold; color:rgba(0,0,0,0.045); white-space:nowrap;
       letter-spacing:4mm; }
-.gripB { position:absolute; left:0; right:0; bottom:0; height:4mm; cursor:ns-resize;
-        background:linear-gradient(180deg,rgba(122,162,247,0),rgba(122,162,247,.32)); }
-.gripR { position:absolute; top:0; bottom:0; right:0; width:4mm; cursor:ew-resize;
-        background:linear-gradient(90deg,rgba(122,162,247,0),rgba(122,162,247,.32)); }
+.gripB { position:absolute; left:0; right:0; bottom:0; height:5mm; cursor:ns-resize; z-index:8;
+        background:linear-gradient(180deg,rgba(122,162,247,0),rgba(122,162,247,.45)); }
+.gripR { position:absolute; top:0; bottom:0; right:0; width:5mm; cursor:ew-resize; z-index:8;
+        background:linear-gradient(90deg,rgba(122,162,247,0),rgba(122,162,247,.45)); }
 .gline { position:absolute; z-index:50; pointer-events:none; }
 .gline-h { height:0; border-top:0.5mm dashed #1781FF; }
 .gline-v { width:0; border-left:0.5mm dashed #1781FF; }
@@ -419,12 +433,8 @@ def _block_html(e, mode, lay, left, top, wmm, hmm, interactive):
         inner_cls = "body cols2"
     extra = ""
     if interactive:
-        if getattr(lay, 'per_page', 0):
-            # 固定每页题数时，高度由引擎均分，只允许调宽
-            extra = "<div class='grip gripR' title='拖动调宽'></div>"
-        else:
-            extra = ("<div class='grip gripB' title='拖动调高'></div>"
-                     "<div class='grip gripR' title='拖动调宽'></div>")
+        extra = ("<div class='grip gripB' title='拖动调高'></div>"
+                 "<div class='grip gripR' title='拖动调宽'></div>")
     return ("<div class='card' data-eid='%s' style='left:%.1fmm;top:%.1fmm;width:%.1fmm;height:%.1fmm'>"
             "<div class='%s'>%s</div>%s</div>"
             % (esc(str(e.get("_eid") or "")), left, top, wmm, hmm,

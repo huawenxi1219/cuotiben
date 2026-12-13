@@ -335,7 +335,8 @@ tr.row:hover td{background:var(--panel2)}
               <label style="font-size:13px"><input type="checkbox" id="m_show_idea" checked> 打印我的理解</label>
               <label style="font-size:13px"><input type="checkbox" id="m_show_answer" checked> 打印答案</label>
               <label style="font-size:13px"><input type="checkbox" id="m_cols2"> 双栏排版</label>
-              <label style="font-size:13px"><input type="checkbox" id="m_half"> 半宽（两题并排）</label>
+              <span style="font-size:13px;color:var(--muted)">宽度：</span>
+        <label style="font-size:13px"><input type="checkbox" id="m_half"> 半宽（和下一题并排）</label>
             </div>
           </div>
         </div>
@@ -486,9 +487,9 @@ tr.row:hover td{background:var(--panel2)}
         </div>
         <div class="preset-bar">
           <button class="btn" onclick="layoutPreset('auto')">⚡ 一键排版</button>
-          <button class="btn" onclick="layoutPreset('full')">全宽</button>
-          <button class="btn" onclick="layoutPreset('half')">半宽</button>
-          <button class="btn" onclick="layoutPreset('third')">三分</button>
+          <button class="btn" onclick="layoutPreset('full')">全部全宽</button>
+          <button class="btn" onclick="layoutPreset('half')">全部半宽</button>
+          <button class="btn" onclick="layoutPreset('third')">全部三分</button>
           <button class="btn" onclick="layoutClear()">↺ 清除自定义</button>
           <span style="font-size:12px;color:var(--muted)">预设在下面预览里拖动卡片边角也会自动吸附</span>
           <span id="perTip" style="font-size:12px;color:#FFB74D;margin-left:auto"></span>
@@ -1246,8 +1247,12 @@ function updatePaperInfo() {
   if (el) el.addEventListener('change', () => { savePrefs(); refreshPreview(); });
 });
 
+let _refreshTimer = null;
 window.addEventListener('message', (e) => {
-  if (e.data === 'cuoti-refresh') { refreshPreview(); }
+  if (e.data === 'cuoti-refresh') {
+    clearTimeout(_refreshTimer);
+    _refreshTimer = setTimeout(() => refreshPreview(), 350);
+  }
 });
 
 loadPrefs();
