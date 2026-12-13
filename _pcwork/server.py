@@ -759,21 +759,38 @@ def _html_to_pngs(html, tag="p"):
         png = os.path.join(tmpd, "p%02d.png" % i)
         with open(fp, "w", encoding="utf-8") as f:
             f.write(doc)
-        try:
-            subprocess.run(
-                [edge, "--headless=new", "--disable-gpu", "--hide-scrollbars",
-                 "--user-data-dir=" + os.path.join(tmpd, "ud%d" % i),
-                 "--force-device-scale-factor=3",
-                 "--window-size=794,1123",
-                 "--virtual-time-budget=5000",
-                 "--screenshot=" + png,
-                 "file:///" + fp.replace("\\", "/")],
-                timeout=90, creationflags=0x08000000,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except BaseException:
-            pass
-        if os.path.exists(png):
+        ok = False
+        for attempt in range(3):
+            try:
+                if os.path.exists(png):
+                    os.remove(png)
+            except BaseException:
+                pass
+            try:
+                subprocess.run(
+                    [edge, "--headless=new", "--disable-gpu", "--hide-scrollbars",
+                     "--user-data-dir=" + os.path.join(tmpd, "ud%d_%d" % (i, attempt)),
+                     "--force-device-scale-factor=3",
+                     "--window-size=794,1123",
+                     "--virtual-time-budget=9000",
+                     "--screenshot=" + png,
+                     "file:///" + fp.replace("\\", "/")],
+                    timeout=120, creationflags=0x08000000,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except BaseException:
+                pass
+            try:
+                if os.path.exists(png) and os.path.getsize(png) > 5000:
+                    ok = True
+                    break
+            except BaseException:
+                pass
+            time.sleep(1.0)
+        if ok:
             pngs.append(png)
+        else:
+            raise RuntimeError("第 %d 页渲染失败（重试 3 次仍空白）" % i)
+    time.sleep(0.4)
     return pngs, tmpd
 
 
@@ -785,16 +802,19 @@ def _print_pngs(pngs, printer):
     if not os.path.exists(ps):
         raise RuntimeError("缺少 _print_pngs.ps1")
     cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", ps,
-           "-Printer", printer, "-Files"] + list(pngs)
+           "-Printer", printer] + list(pngs)
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300,
                        creationflags=0x08000000)
     out = (r.stdout or "").strip()
     if not out.startswith("OK"):
         raise RuntimeError((out + " " + (r.stderr or ""))[:300] or "打印失败")
     try:
-        return int(out.split()[1])
+        got = int(out.split()[1])
     except BaseException:
-        return len(pngs)
+        got = len(pngs)
+    if got != len(pngs):
+        raise RuntimeError("打印机只接受了 %d / %d 页，已中止（请重试）" % (got, len(pngs)))
+    return got
 
 
 def _list_printers():

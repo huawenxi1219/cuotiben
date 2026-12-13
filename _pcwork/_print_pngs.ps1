@@ -1,6 +1,6 @@
 param(
     [string]$Printer,
-    [string[]]$Files
+    [Parameter(ValueFromRemainingArguments = $true)][string[]]$Files
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -19,7 +19,18 @@ $doc.OriginAtMargins = $false
 
 $script:imgs = @()
 foreach ($f in $Files) {
-    if (Test-Path $f) { $script:imgs += [System.Drawing.Image]::FromFile((Resolve-Path $f)) }
+    $loaded = $false
+    for ($try = 0; $try -lt 5 -and -not $loaded; $try++) {
+        try {
+            if (Test-Path $f) {
+                $script:imgs += [System.Drawing.Image]::FromFile((Resolve-Path $f).Path)
+                $loaded = $true
+            }
+        } catch {
+            Start-Sleep -Milliseconds 400
+        }
+    }
+    if (-not $loaded) { Start-Sleep -Milliseconds 600; Start-Sleep -Milliseconds 0 }
 }
 if ($script:imgs.Count -eq 0) { Write-Output "ERROR: no valid images"; exit 1 }
 
