@@ -309,6 +309,9 @@ def _block_html(e, mode, lay, left, top, wmm, hmm, interactive):
     parts.append("<div class='q'>%s</div>" % _fmt_multiline(title_of(e)))
     for u in (e.get("_img_urls") or [])[:2]:
         parts.append("<img class='qimg' src='%s'>" % u)
+    _fimg = e.get("_field_img_urls") or {}
+    for u in (_fimg.get("original") or [])[:2]:
+        parts.append("<img class='qimg' src='%s'>" % u)
     fh = e.get("field_h") or {}
     if not isinstance(fh, dict):
         fh = {}
@@ -332,6 +335,8 @@ def _block_html(e, mode, lay, left, top, wmm, hmm, interactive):
                 st = (" style='min-height:%.1fmm'" % hh) if hh else ""
                 parts.append("<div class='sec'>【%s】</div><div class='val'%s>%s</div>"
                              % (lab, st, _fmt_multiline(v)))
+                for u in (_fimg.get(key) or [])[:2]:
+                    parts.append("<img class='qimg' src='%s'>" % u)
     if mode == "question":
         bh = _h("blank", 0.0)
         st = (" style='height:%.1fmm;min-height:%.1fmm'" % (max(bh, 15), max(bh, 15))) if bh else ""

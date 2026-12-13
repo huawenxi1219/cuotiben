@@ -130,6 +130,9 @@ def _payload():
                 "cols": e.get("cols") or 1,
                 "hide": e.get("hide") or [],
                 "field_h": e.get("field_h") or {},
+                "field_images": e.get("field_images") or {},
+                "field_imgs": {k: ["/img/" + x for x in (v or []) if isinstance(x, str)]
+                               for k, v in (e.get("field_images") or {}).items()},
                 "wide": e.get("wide") or "full",
                 "images": [x for x in (e.get("images") or []) if isinstance(x, str)],
                 "imgs": ["/img/" + x for x in (e.get("images") or []) if isinstance(x, str)],
@@ -159,7 +162,8 @@ def _save_image(raw, name=""):
         if ln.endswith(e):
             ext = ".jpg" if e == ".jpeg" else e
             break
-    fn = "%d_%d%s" % (int(_t.time() * 1000), int(_t.time() * 7 % 1000), ext)
+    import uuid
+    fn = "%d_%s%s" % (int(_t.time() * 1000), uuid.uuid4().hex[:8], ext)
     p = os.path.join(_img_dir(), fn)
     with open(p, "wb") as f:
         f.write(raw)
@@ -190,6 +194,10 @@ def _attach_img_urls(rows):
         imgs = e.get("images") or []
         if isinstance(imgs, list) and imgs:
             e["_img_urls"] = [_img_url(x) for x in imgs if x]
+        fi = e.get("field_images") or {}
+        if isinstance(fi, dict):
+            e["_field_img_urls"] = {k: [_img_url(x) for x in (v or []) if x]
+                                    for k, v in fi.items()}
 
 
 # ---------- 新建错题 ----------
@@ -773,6 +781,10 @@ def _pending_images():
         for x in (e.get("images") or []):
             if isinstance(x, str):
                 used.add(x)
+        for arr in (e.get("field_images") or {}).values():
+            for x in (arr or []):
+                if isinstance(x, str):
+                    used.add(x)
     out = []
     try:
         d = _img_dir()
@@ -1047,6 +1059,42 @@ class H(BaseHTTPRequestHandler):
                                 e["field_h"] = dict(obj["field_h"])
                             if obj.get("hide") is not None:
                                 e["hide"] = list(obj["hide"])
+                            break
+                    _save_errs(rows)
+                    self._json({"ok": True})
+                elif p == "/api/attach":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    eid = obj.get("id")
+                    field = str(obj.get("field") or "original")
+                    fn = str(obj.get("file") or "")
+                    if field not in ("original", "mistake", "idea", "answer"):
+                        field = "original"
+                    rows = _errs()
+                    ok = False
+                    for e in rows:
+                        if _key(e) == eid:
+                            fi = e.get("field_images") or {}
+                            arr = list(fi.get(field) or [])
+                            if fn and fn not in arr:
+                                arr.append(fn)
+                            fi[field] = arr
+                            e["field_images"] = fi
+                            ok = True
+                            break
+                    if ok:
+                        _save_errs(rows)
+                    self._json({"ok": ok})
+                elif p == "/api/detach":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    eid = obj.get("id")
+                    field = str(obj.get("field") or "original")
+                    fn = str(obj.get("file") or "")
+                    rows = _errs()
+                    for e in rows:
+                        if _key(e) == eid:
+                            fi = e.get("field_images") or {}
+                            fi[field] = [x for x in (fi.get(field) or []) if x != fn]
+                            e["field_images"] = fi
                             break
                     _save_errs(rows)
                     self._json({"ok": True})

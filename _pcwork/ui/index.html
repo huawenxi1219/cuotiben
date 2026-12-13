@@ -121,6 +121,20 @@ tr.row:hover td{background:var(--panel2)}
   height:100%;color:var(--muted);text-align:center;font-size:15px;line-height:1.9}
 .detail-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .detail-head h3{font-size:15px;margin:0}
+/* 照片托盘 + 字段拖放槽 */
+.tray{background:#12141D;border:1px dashed #3A4159;border-radius:10px;padding:8px 10px;margin-bottom:12px}
+.tray-title{font-size:12px;color:var(--muted);margin-bottom:6px}
+.tray-imgs{display:flex;gap:8px;flex-wrap:wrap;min-height:54px}
+.tray-imgs img{width:54px;height:54px;object-fit:cover;border-radius:8px;cursor:grab;border:2px solid transparent}
+.tray-imgs img:hover{border-color:var(--accent)}
+.imgslot{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;
+  min-height:34px;padding:6px 8px;border:1px dashed #3A4159;border-radius:9px;background:rgba(255,255,255,.02)}
+.imgslot span{font-size:12px;color:#5b6478}
+.imgslot.hot{border-color:var(--accent);background:rgba(122,162,247,.08)}
+.imgslot .thumb2{position:relative}
+.imgslot .thumb2 img{width:46px;height:46px;object-fit:cover;border-radius:7px;display:block}
+.imgslot .thumb2 .x{position:absolute;top:-5px;right:-5px;width:17px;height:17px;border-radius:50%;
+  background:rgba(0,0,0,.75);color:#fff;font-size:11px;display:grid;place-items:center;cursor:pointer}
 /* 排版预设栏 */
 .preset-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#1B1E2B;
   border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -248,6 +262,10 @@ tr.row:hover td{background:var(--panel2)}
           点左边任意一道题<br><span style="font-size:12px">在这里编辑题干、错因、我的理解、答案</span>
         </div>
         <div id="detailForm" style="display:none">
+          <div class="tray">
+            <div class="tray-title">📷 待归类照片 <span style="font-size:11px;color:var(--muted)">（拖到下面任意一个框里）</span></div>
+            <div class="tray-imgs" id="trayImgs"></div>
+          </div>
           <div class="detail-head">
             <h3>编辑 <span class="no" id="m_no"></span></h3>
             <span id="m_aitip" style="font-size:12px;color:var(--muted)"></span>
@@ -268,9 +286,13 @@ tr.row:hover td{background:var(--panel2)}
             </div>
           </div>
           <div class="field"><label>题干</label><textarea id="m_original"></textarea></div>
+          <div class="imgslot" data-field="original" id="slot_original"><span>＋ 拖照片到这里</span></div>
           <div class="field"><label>错因（当时卡在哪）</label><textarea id="m_mistake"></textarea></div>
+          <div class="imgslot" data-field="mistake" id="slot_mistake"><span>＋ 拖照片到这里</span></div>
           <div class="field"><label>我的理解（对自己讲的话）</label><textarea id="m_idea"></textarea></div>
+          <div class="imgslot" data-field="idea" id="slot_idea"><span>＋ 拖照片到这里</span></div>
           <div class="field"><label>标准答案 / 解题过程</label><textarea id="m_answer"></textarea></div>
+          <div class="imgslot" data-field="answer" id="slot_answer"><span>＋ 拖照片到这里</span></div>
           <div class="field"><label>排版细节（留空=自动；单位 mm）</label>
             <div class="toolbar" style="margin:0;gap:10px;flex-wrap:wrap">
               <label style="font-size:12px;color:var(--muted)">错因框
@@ -554,6 +576,7 @@ function openEdit(id) {
   $('m_show_answer').checked = hide.indexOf('answer') < 0;
   $('m_cols2').checked = (e.cols === 2);
   $('m_half').checked = (e.wide === 'half') || (e.block_w > 0 && e.block_w < 120);
+  renderSlots(e);
   const fh = e.field_h || {};
   ['mistake', 'idea', 'answer', 'blank'].forEach(k => {
     const el = document.getElementById('m_h_' + k);
@@ -596,6 +619,82 @@ async function aiRecognize() {
   } finally {
     btn.disabled = false;
   }
+}
+
+// ===== 照片托盘 + 字段拖放 =====
+let curFieldImgs = {};
+
+async function loadTray() {
+  try {
+    const r = await fetch('/api/pending');
+    const j = await r.json();
+    const box = document.getElementById('trayImgs');
+    if (!box) return;
+    box.innerHTML = (j.files || []).map(f =>
+      `<img src="${f.url}" draggable="true" data-file="${f.file}" title="${f.file}">`).join('')
+      || '<span style="font-size:12px;color:#5b6478">手机拍照上传后，照片会出现在这里</span>';
+    box.querySelectorAll('img').forEach(img => {
+      img.ondragstart = (ev) => { ev.dataTransfer.setData('text/plain', img.dataset.file); };
+    });
+  } catch (e) {}
+}
+
+function renderSlots(e) {
+  curFieldImgs = (e && e.field_imgs) ? e.field_imgs : {};
+  const fields = ['original', 'mistake', 'idea', 'answer'];
+  fields.forEach(f => {
+    const el = document.getElementById('slot_' + f);
+    if (!el) return;
+    const arr = curFieldImgs[f] || [];
+    if (!arr.length) { el.innerHTML = '<span>＋ 拖照片到这里</span>'; }
+    else {
+      el.innerHTML = arr.map(u =>
+        `<div class="thumb2"><img src="${u}"><div class="x" data-field="${f}" data-url="${u}">×</div></div>`
+      ).join('');
+      el.querySelectorAll('.x').forEach(x => {
+        x.onclick = (ev) => { ev.stopPropagation(); detachPhoto(x.dataset.field, x.dataset.url); };
+      });
+    }
+    el.ondragover = (ev) => { ev.preventDefault(); el.classList.add('hot'); };
+    el.ondragleave = () => el.classList.remove('hot');
+    el.ondrop = async (ev) => {
+      ev.preventDefault(); el.classList.remove('hot');
+      const file = ev.dataTransfer.getData('text/plain');
+      if (file) { await attachPhoto(f, file); return; }
+      if (ev.dataTransfer.files && ev.dataTransfer.files.length) {
+        const f0 = ev.dataTransfer.files[0];
+        if (!/^image\//.test(f0.type)) return;
+        const up = await (await fetch('/api/upload?name=' + encodeURIComponent(f0.name), { method:'POST', body:f0 })).json();
+        if (up && up.file) await attachPhoto(f, up.file);
+      }
+    };
+  });
+}
+
+async function attachPhoto(field, file) {
+  if (!curId) return;
+  await fetch('/api/attach', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ id: curId, field, file }) });
+  await reloadDetail();
+  loadTray();
+  toast('已挂到「' + ({original:'题干',mistake:'错因',idea:'我的理解',answer:'答案'}[field] || field) + '」');
+}
+
+async function detachPhoto(field, url) {
+  if (!curId) return;
+  const fn = String(url).split('/').pop();
+  await fetch('/api/detach', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ id: curId, field, file: fn }) });
+  await reloadDetail();
+  loadTray();
+}
+
+async function reloadDetail() {
+  if (!curId) return;
+  const j = await (await fetch('/api/state')).json();
+  STATE = j;
+  const e = j.errors.find(x => x.id === curId);
+  if (e) { openEdit(curId); }
 }
 
 async function saveCur() {
@@ -707,6 +806,7 @@ function switchView(name) {
   if (name === 'print') refreshPreview();
   if (name === 'import') { initPhoneUrl(); pollPending(); }
   if (name === 'notes') loadNotes();
+  if (name === 'errors') loadTray();
   if (name === 'sync') loadAutostart();
   try { location.hash = name; } catch (e) {}
 }
@@ -961,7 +1061,8 @@ loadState().then(() => {
   }
 });
 loadNotes();
-setInterval(() => { if (document.querySelector('.nav-item.active').dataset.view === 'errors') loadState(); }, 15000);
+loadTray();
+setInterval(() => { if (document.querySelector('.nav-item.active').dataset.view === 'errors') { loadState(); loadTray(); } }, 15000);
 </script>
 </body>
 </html>
