@@ -269,6 +269,73 @@ def _new_error(fields):
     return rec
 
 
+
+TEST_SHEET = """<!doctype html><html><head><meta charset=utf-8><style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei",sans-serif;color:#111}
+.page{width:210mm;height:297mm;padding:14mm;position:relative;page-break-after:always;overflow:hidden}
+.page:last-child{page-break-after:auto}
+.mark{position:absolute;font-size:26pt;font-weight:bold;color:#c00}
+.tl{left:10mm;top:8mm}.tr{right:10mm;top:8mm}.bl{left:10mm;bottom:8mm}.br{right:10mm;bottom:8mm}
+h1{font-size:34pt;margin:40mm 0 6mm;text-align:center}
+h2{font-size:18pt;text-align:center;color:#444}
+.box{max-width:150mm;margin:6mm auto;border:1mm solid #333;border-radius:4mm;padding:6mm;font-size:13pt;line-height:1.8}
+.up{font-size:64pt;text-align:center;margin-top:10mm}
+</style></head><body>
+<div class="page" style="background:#fff">
+  <div class="mark tl">正面左上</div><div class="mark tr">正面右上</div>
+  <div class="mark bl">正面左下</div><div class="mark br">正面右下</div>
+  <div class="up">↑</div>
+  <h1>第 1 面（正面）</h1>
+  <h2>这一面应该印在纸的正面</h2>
+  <div class="box">
+    使用方法：<br>
+    1. 勾选「奇数页」导出这份测试页（只有第 1 面）<br>
+    2. 按你的习惯把纸翻面放回<br>
+    3. 再导出「偶数页」（第 2 面）<br>
+    4. 看背面：字是正的、四个角标记对齐 → 方向正确
+  </div>
+</div>
+<div class="page" style="background:#fff">
+  <div class="mark tl">背面左上</div><div class="mark tr">背面右上</div>
+  <div class="mark bl">背面左下</div><div class="mark br">背面右下</div>
+  <div class="up">↑</div>
+  <h1>第 2 面（背面）</h1>
+  <h2>如果你看到这行字是正的，说明翻面方向对了</h2>
+  <div class="box">
+    如果这面的字是<b>倒着的</b>：说明你翻面的方向反了，换成"沿另一边翻"。<br>
+    如果四个角的标记<b>左右相反</b>：说明要把纸再转 180°。
+  </div>
+</div>
+</body></html>"""
+
+
+def _test_pdf(q):
+    parity = (q.get("duplex") or [""])[0] or None
+    html = TEST_SHEET
+    if parity:
+        # 只保留指定奇偶的页
+        parts = html.split('<div class="page"')
+        head = parts[0]
+        pages = ['<div class="page"' + p for p in parts[1:]]
+        if parity == "odd":
+            sel = [pages[0]]
+        elif parity == "even":
+            sel = [pages[1]] if len(pages) > 1 else pages
+        else:
+            sel = pages
+        html = head + "".join(sel) + "</body></html>"
+    tmp = os.path.join(HERE, "_test_%d.pdf" % int(time.time() * 1000))
+    wb.html_to_pdf(html, tmp)
+    with open(tmp, "rb") as f:
+        data = f.read()
+    try:
+        os.remove(tmp)
+    except BaseException:
+        pass
+    return data
+
 # ---------- 导出 ----------
 def _opts(q):
     def g(k, d=""):
@@ -298,7 +365,10 @@ def _html(q):
     lay = wb.Layout(bind_mm=bind, mode=mode, per_page=per_page)
     name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "提醒卡")
     inter = q.get("interactive", ["0"])[0] == "1"
-    return wb.build_html(rows, "错题卡", mode, per_page, lay, "%s · %s" % (subject, name), inter)
+    parity = (q.get("duplex") or [""])[0] or None
+    even_rev = (q.get("even_reverse") or ["1"])[0] == "1"
+    return wb.build_html(rows, "错题卡", mode, per_page, lay, "%s · %s" % (subject, name),
+                         inter, parity, even_rev)
 
 
 def _notes_path():
@@ -363,7 +433,10 @@ def _pdf(q):
     _attach_img_urls(rows)
     lay = wb.Layout(bind_mm=bind, mode=mode, per_page=per_page)
     name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "提醒卡")
-    html = wb.build_html(rows, "错题卡", mode, per_page, lay, "%s · %s" % (subject, name))
+    parity = (q.get("duplex") or [""])[0] or None
+    even_rev = (q.get("even_reverse") or ["1"])[0] == "1"
+    html = wb.build_html(rows, "错题卡", mode, per_page, lay, "%s · %s" % (subject, name),
+                         False, parity, even_rev)
     tmp = os.path.join(HERE, "_tmp_%d.pdf" % int(time.time() * 1000))
     wb.html_to_pdf(html, tmp)
     with open(tmp, "rb") as f:
@@ -978,6 +1051,11 @@ class H(BaseHTTPRequestHandler):
                 fname = urllib.parse.quote("错题卡.pdf")
                 self._send(data, "application/pdf", 200,
                            {"Content-Disposition": "attachment; filename*=UTF-8''%s" % fname})
+            elif p == "/export/test.pdf":
+                data = _test_pdf(q)
+                self._send(data, "application/pdf", 200,
+                           {"Content-Disposition": "attachment; filename*=UTF-8''%s"
+                            % urllib.parse.quote("双面测试页.pdf")})
             elif p == "/export/docx":
                 data = _docx(q)
                 fname = urllib.parse.quote("错题卡.docx")

@@ -356,7 +356,8 @@ def _block_html(e, mode, lay, left, top, wmm, hmm, interactive):
                inner_cls, "".join(parts), extra))
 
 
-def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False):
+def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False,
+               parity=None, even_reverse=True):
     groups = []
     seen = {}
     for e in errors:
@@ -374,10 +375,23 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False)
            "<style>%s</style></head><body data-cw='%.1f'>" % (css, lay.content_w)]
     mode_name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "错题卡")
 
+    # 先收集所有页（用于判断物理页码奇偶）
+    all_pages = []
     for subj, rows in groups:
         pages = lay.pack(rows)
         total = len(pages)
         for pi, blocks in enumerate(pages, 1):
+            all_pages.append((subj, pi, total, blocks))
+
+    if parity == "odd":
+        all_pages = [p for i, p in enumerate(all_pages) if i % 2 == 0]
+    elif parity == "even":
+        all_pages = [p for i, p in enumerate(all_pages) if i % 2 == 1]
+        if even_reverse:
+            all_pages = list(reversed(all_pages))
+
+    for _phys, (subj, pi, total, blocks) in enumerate(all_pages, 1):
+        if True:
             out.append("<div class='page'>")
             out.append("<div class='corner'>%s</div>" % esc(subj))
             out.append("<div class='wm'>%s</div>" % esc(subj))
@@ -387,8 +401,8 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False)
                 out.append(_block_html(b["e"], mode, lay, lay.ml + b["x"],
                                        lay.mt + lay.top_h + b["y"],
                                        b["w"], b["h"], interactive))
-            out.append("<div class='foot'><span>%s · %s</span><span>第 %d / %d 页</span></div>"
-                       % (esc(subj), mode_name, pi, total))
+            out.append("<div class='foot'><span>%s · %s</span><span>第 %d / %d 页 · 总第 %d 页</span></div>"
+                       % (esc(subj), mode_name, pi, total, _phys))
             out.append("</div>")
     if not groups:
         out.append("<div class='page'><div class='head'><b>%s</b></div>"

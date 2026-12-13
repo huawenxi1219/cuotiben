@@ -138,6 +138,12 @@ tr.row:hover td{background:var(--panel2)}
 .imgslot .thumb2 img{width:46px;height:46px;object-fit:cover;border-radius:7px;display:block}
 .imgslot .thumb2 .x{position:absolute;top:-5px;right:-5px;width:17px;height:17px;border-radius:50%;
   background:rgba(0,0,0,.75);color:#fff;font-size:11px;display:grid;place-items:center;cursor:pointer}
+/* 双面打印面板 */
+.duplex-box{margin-top:6px;padding:10px;border:1px solid var(--line);border-radius:12px;
+  background:rgba(255,255,255,.02)}
+.duplex-box h3{font-size:13px;color:var(--accent)}
+.dup-steps{font-size:12px;color:var(--muted);line-height:1.7}
+.dup-tip{font-size:11px;color:#5b6478;margin-top:8px;line-height:1.6}
 /* 排版预设栏 */
 .preset-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#1B1E2B;
   border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -414,9 +420,31 @@ tr.row:hover td{background:var(--panel2)}
         </div>
         <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
         <button class="btn primary" style="width:100%;margin-bottom:10px" onclick="exportFile('pdf')">
-          📄 导出 PDF</button>
-        <button class="btn green" style="width:100%" onclick="exportFile('docx')">
+          📄 导出 PDF（单面）</button>
+        <button class="btn green" style="width:100%;margin-bottom:14px" onclick="exportFile('docx')">
           📝 导出 Word</button>
+
+        <div class="duplex-box">
+          <h3 style="margin-bottom:6px">🖨 双面打印（手动翻纸）</h3>
+          <div class="dup-steps">
+            ① 先点「奇数页」→ 打印<br>
+            ② 把整叠纸**不要打乱顺序**，整体翻面<br>
+            ③ 放回进纸口 → 点「偶数页」→ 打印
+          </div>
+          <div class="switch-row" style="margin:8px 0">
+            <input type="checkbox" id="p_evenrev" checked>
+            <label for="p_evenrev" style="margin:0;font-size:12px">偶数页倒序（多数打印机需要）</label>
+          </div>
+          <div class="toolbar" style="margin:0;gap:6px">
+            <button class="btn" style="flex:1" onclick="exportDuplex('odd')">奇数页 PDF</button>
+            <button class="btn" style="flex:1" onclick="exportDuplex('even')">偶数页 PDF</button>
+          </div>
+          <button class="btn ghost" style="width:100%;margin-top:8px;font-size:12px"
+                  onclick="window.location='/export/test.pdf'">🧪 先打一张「翻转测试页」</button>
+          <div class="dup-tip">
+            翻面方向不确定？先打测试页：正面印完翻面再印背面，字是正的、四角标记对齐就对了。
+          </div>
+        </div>
       </div>
       <div class="preview-wrap">
         <div class="preview-bar">
@@ -787,6 +815,16 @@ function previewQuery() {
 function refreshPreview() {
   const f = $('previewFrame');
   f.src = '/preview?' + previewQuery();
+}
+
+function exportDuplex(which) {
+  const q = previewQuery().replace('interactive=1', 'interactive=0')
+    + '&duplex=' + which
+    + '&even_reverse=' + ($('p_evenrev') && $('p_evenrev').checked ? 1 : 0);
+  toast(which === 'odd'
+    ? '正在生成奇数页…打完把纸整体翻面'
+    : '正在生成偶数页…');
+  window.location = '/export/pdf?' + q;
 }
 
 function exportFile(kind) {
