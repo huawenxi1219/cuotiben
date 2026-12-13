@@ -644,6 +644,40 @@ def _mark_printed(rows):
 
 
 
+
+# ---------- 双面打印进度记忆 ----------
+_PRINT_STATE = os.path.join(DATA_DIR, "print_state.json")
+_PENDING_EVEN = os.path.join(HERE, "_pending_even.html")
+
+
+def _load_pstate():
+    try:
+        with io.open(_PRINT_STATE, encoding="utf-8") as f:
+            return json.load(f)
+    except BaseException:
+        return {}
+
+
+def _save_pstate(st):
+    try:
+        tmp = _PRINT_STATE + ".tmp"
+        with io.open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(st, ensure_ascii=False, indent=1))
+        os.replace(tmp, _PRINT_STATE)
+    except BaseException:
+        pass
+
+
+def _split_pages(html):
+    """把整份 HTML 拆成 页头 + 页列表。"""
+    head, *parts = html.split("<div class='page'>")
+    return head, ["<div class='page'>" + p for p in parts]
+
+
+def _pages_html(head, pages):
+    body = "".join(pages)
+    return head + body + ("" if body.rstrip().endswith("</html>") else "</body></html>")
+
 # ---------- 直接打印 ----------
 def _find_edge():
     for p in (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -1355,6 +1389,20 @@ class H(BaseHTTPRequestHandler):
                         self._send(f.read(), "text/html; charset=utf-8", 200, {"Cache-Control": "no-store, must-revalidate"})
                 else:
                     self._send("<h1>缺少 ui/index.html</h1>", "text/html; charset=utf-8", 500)
+            elif p == "/api/print/status":
+                st = _load_pstate()
+                items = []
+                for k, v in st.items():
+                    if v.get("pending"):
+                        items.append({
+                            "key": k,
+                            "subject": k.split("|")[0],
+                            "last_odd": v.get("last_odd"),
+                            "next_even": v.get("next_even"),
+                            "even_pages": v.get("even_pages"),
+                            "ts": v.get("ts"),
+                        })
+                self._json({"ok": True, "pending": items})
             elif p == "/api/printers":
                 self._json({"ok": True, "printers": _list_printers()})
             elif p == "/api/state":
@@ -1573,27 +1621,34 @@ class H(BaseHTTPRequestHandler):
                         self._json({"ok": True})
                     except BaseException as ex:
                         self._json({"ok": False, "error": str(ex)}, 500)
+                elif p == "/api/print/status/clear":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    key = (str(obj.get("subject") or "") or "全部") + "|" + str(obj.get("mode") or "remind")
+                    st = _load_pstate()
+                    st.pop(key, None)
+                    _save_pstate(st)
+                    try:
+                        os.remove(_PENDING_EVEN)
+                    except BaseException:
+                        pass
+                    self._json({"ok": True})
                 elif p == "/api/print":
                     obj = json.loads(body.decode("utf-8") or "{}")
+                    subject = str(obj.get("subject") or "")
+                    duplex = str(obj.get("duplex") or "")
+                    mode = str(obj.get("mode") or "remind")
+                    key = (subject or "全部") + "|" + mode
                     q2 = {
-                        "mode": [str(obj.get("mode") or "remind")],
+                        "mode": [mode],
                         "per_page": [str(obj.get("per_page") or 0)],
                         "bind": [str(obj.get("bind") or 20)],
-                        "subject": [str(obj.get("subject") or "")],
+                        "subject": [subject],
                         "unprinted": ["1" if obj.get("unprinted") else "0"],
                         "mark_printed": ["1" if obj.get("mark_printed") else "0"],
-                        "duplex": [str(obj.get("duplex") or "")],
+                        "duplex": [""],
                         "even_reverse": ["1" if obj.get("even_reverse", True) else "0"],
                     }
                     try:
-                        html, rows = _doc_html(q2)
-                        if "<div class='page'>" not in html:
-                            self._json({"ok": False, "error": "没有可打印的错题"}, 400)
-                            return
-                        pngs, tmpd = _html_to_pngs(html)
-                        if not pngs:
-                            self._json({"ok": False, "error": "页面渲染失败"}, 500)
-                            return
                         printer = str(obj.get("printer") or "").strip()
                         if not printer:
                             for pr in _list_printers():
@@ -1602,10 +1657,87 @@ class H(BaseHTTPRequestHandler):
                                     break
                         if not printer:
                             printer = "Xiaomi Inkjet 192.168.1.9"
+                        st = _load_pstate()
+
+                        # 续打偶数页：优先用上次保存的快照（保证和已打的正面一致）
+                        if duplex == "even":
+                            pend = st.get(key) or {}
+                            if pend.get("pending") and os.path.exists(_PENDING_EVEN):
+                                with io.open(_PENDING_EVEN, encoding="utf-8") as f:
+                                    html = f.read()
+                                note = "续打上次未完成的背面"
+                            else:
+                                html, rows = _doc_html(q2)
+                                head, pages = _split_pages(html)
+                                ev = [p for i, p in enumerate(pages) if i % 2 == 1]
+                                if not ev:
+                                    self._json({"ok": False, "error": "没有偶数页可打"}, 400)
+                                    return
+                                html = _pages_html(head, list(reversed(ev)))
+                                note = "新的一份偶数页"
+                            pngs, tmpd = _html_to_pngs(html)
+                            if not pngs:
+                                self._json({"ok": False, "error": "页面渲染失败"}, 500)
+                                return
+                            n = _print_pngs(pngs, printer)
+                            st.pop(key, None)
+                            _save_pstate(st)
+                            try:
+                                os.remove(_PENDING_EVEN)
+                            except BaseException:
+                                pass
+                            self._json({"ok": True, "pages": n, "printer": printer,
+                                        "note": note})
+                            return
+
+                        html, rows = _doc_html(q2)
+                        head, pages = _split_pages(html)
+                        if not pages:
+                            self._json({"ok": False, "error": "没有可打印的错题"}, 400)
+                            return
+
+                        if duplex == "odd":
+                            odd = [p for i, p in enumerate(pages) if i % 2 == 0]
+                            ev = [p for i, p in enumerate(pages) if i % 2 == 1]
+                            if not odd:
+                                self._json({"ok": False, "error": "没有奇数页可打"}, 400)
+                                return
+                            run_html = _pages_html(head, odd)
+                            # 保存偶数面快照，供下次续打
+                            if ev:
+                                with io.open(_PENDING_EVEN, "w", encoding="utf-8") as f:
+                                    f.write(_pages_html(head, list(reversed(ev))))
+                                st[key] = {
+                                    "pending": True,
+                                    "total": len(pages),
+                                    "odd_pages": len(odd),
+                                    "even_pages": len(ev),
+                                    "last_odd": 2 * len(odd) - 1,
+                                    "next_even": 2 * len(odd),
+                                    "ts": time.strftime("%Y-%m-%d %H:%M"),
+                                    "printer": printer,
+                                }
+                                _save_pstate(st)
+                            pngs, tmpd = _html_to_pngs(run_html)
+                            if not pngs:
+                                self._json({"ok": False, "error": "页面渲染失败"}, 500)
+                                return
+                            n = _print_pngs(pngs, printer)
+                            self._json({"ok": True, "pages": n, "printer": printer,
+                                        "note": "奇数页", "pending_even": len(ev)})
+                            if q2["mark_printed"][0] == "1":
+                                _mark_printed(rows)
+                            return
+
+                        # 单面
+                        pngs, tmpd = _html_to_pngs(html)
+                        if not pngs:
+                            self._json({"ok": False, "error": "页面渲染失败"}, 500)
+                            return
                         n = _print_pngs(pngs, printer)
                         if q2["mark_printed"][0] == "1":
                             _mark_printed(rows)
-                        self._json({"ok": True, "pages": n, "printer": printer})
+                        self._json({"ok": True, "pages": n, "printer": printer, "note": "单面"})
                     except BaseException as ex:
                         self._json({"ok": False, "error": str(ex)[:300]}, 500)
                 elif p == "/api/attach":

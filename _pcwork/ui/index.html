@@ -144,6 +144,13 @@ tr.row:hover td{background:var(--panel2)}
 .duplex-box h3{font-size:13px;color:var(--accent)}
 .dup-steps{font-size:12px;color:var(--muted);line-height:1.7}
 .dup-tip{font-size:11px;color:#5b6478;margin-top:8px;line-height:1.6}
+/* 双面进度提醒条 */
+.dup-banner{padding:10px 16px;background:rgba(255,183,77,.12);
+  border-bottom:1px solid rgba(255,183,77,.4);font-size:13px;color:#FFB74D;line-height:1.8}
+.dup-banner .btns{display:flex;gap:10px;margin-top:8px}
+.dup-banner .btns .btn{padding:6px 16px;font-size:12px}
+.dup-banner b{color:#FFD08A}
+.dup-banner .btn{padding:6px 14px}
 /* 排版预设栏 */
 .preset-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#1B1E2B;
   border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -464,6 +471,7 @@ tr.row:hover td{background:var(--panel2)}
           <span>A4 · 210 × 297 mm · 单面打印</span>
           <span id="paperInfo" style="color:#7AA2F7">装订边 20mm</span>
         </div>
+        <div id="dupBanner" class="dup-banner" style="display:none"></div>
         <div class="preset-bar">
           <button class="btn" onclick="layoutPreset('auto')">⚡ 一键排版</button>
           <button class="btn" onclick="layoutPreset('full')">全宽</button>
@@ -840,6 +848,32 @@ async function loadPrinters() {
   } catch (e) {}
 }
 
+async function loadPrintStatus() {
+  try {
+    const j = await (await fetch('/api/print/status')).json();
+    const box = document.getElementById('dupBanner');
+    if (!box) return;
+    const items = (j.pending || []);
+    if (!items.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    const it = items[0];
+    box.style.display = 'block';
+    box.innerHTML =
+      `<div>⚠ 上次「<b>${it.subject}</b>」双面打印没打完：正面已打到 <b>第 ${it.last_odd} 面</b>，` +
+      `还差背面 <b>${it.even_pages} 面</b>（从第 ${it.next_even} 面起）。</div>` +
+      `<div>请把上次那叠纸 <b>翻面</b> 放回纸盒（黑线边先送），再点下面的「继续打背面」——<b>别用新纸</b>，否则会错页。</div>` +
+      `<div class="btns"><button class="btn primary" onclick="doPrint('even')">继续打背面</button>` +
+      `<button class="btn ghost" onclick="dismissPending()">放弃，用新纸重打</button></div>`;
+  } catch (e) {}
+}
+
+async function dismissPending() {
+  const subj = $('p_subject').value || '';
+  await fetch('/api/print/status/clear', { method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ subject: subj, mode: $('p_mode').value }) });
+  loadPrintStatus();
+}
+
 async function doPrint(duplex) {
   const prefs = getPrefs ? getPrefs() : {};
   const body = {
@@ -859,7 +893,8 @@ async function doPrint(duplex) {
     const r = await fetch('/api/print', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
     const j = await r.json();
     if (j.ok) {
-      toast(`已发送到打印机：${j.pages} 页`);
+      toast(`已发送到打印机：${j.pages} 页` + (j.note ? '（' + j.note + '）' : ''));
+      loadPrintStatus();
     } else {
       alert('打印失败：' + (j.error || '未知错误'));
     }
@@ -921,6 +956,7 @@ function switchView(name) {
   if (name === 'import') { initPhoneUrl(); pollPending(); }
   if (name === 'notes') loadNotes();
   if (name === 'errors') loadTray();
+  if (name === 'print') loadPrintStatus();
   if (name === 'sync') loadAutostart();
   try { location.hash = name; } catch (e) {}
 }
@@ -1177,6 +1213,7 @@ loadState().then(() => {
 loadNotes();
 loadTray();
 loadPrinters();
+loadPrintStatus();
 setInterval(() => { if (document.querySelector('.nav-item.active').dataset.view === 'errors') { loadState(); loadTray(); } }, 15000);
 </script>
 </body>
