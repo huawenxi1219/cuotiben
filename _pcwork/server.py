@@ -274,40 +274,55 @@ TEST_SHEET = """<!doctype html><html><head><meta charset=utf-8><style>
 @page{size:A4;margin:0}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Microsoft YaHei",sans-serif;color:#111}
-.page{width:210mm;height:297mm;padding:14mm;position:relative;page-break-after:always;overflow:hidden}
+.page{width:210mm;height:297mm;padding:12mm;position:relative;page-break-after:always;overflow:hidden}
 .page:last-child{page-break-after:auto}
-.mark{position:absolute;font-size:26pt;font-weight:bold;color:#c00}
-.tl{left:10mm;top:8mm}.tr{right:10mm;top:8mm}.bl{left:10mm;bottom:8mm}.br{right:10mm;bottom:8mm}
-h1{font-size:34pt;margin:40mm 0 6mm;text-align:center}
-h2{font-size:18pt;text-align:center;color:#444}
-.box{max-width:150mm;margin:6mm auto;border:1mm solid #333;border-radius:4mm;padding:6mm;font-size:13pt;line-height:1.8}
-.up{font-size:64pt;text-align:center;margin-top:10mm}
+.dm{position:absolute;font-size:7pt;color:#999}
+.dm b{color:#c0503f}
+.dm-tl{left:6mm;top:4mm}.dm-tr{right:6mm;top:4mm}.dm-tc{left:50%;top:4mm;transform:translateX(-50%)}
+.dm-bl{left:6mm;bottom:6mm}.dm-br{right:6mm;bottom:6mm}
+.big{position:absolute;left:0;right:0;top:30mm;text-align:center;font-size:30pt;font-weight:bold}
+.sub{position:absolute;left:0;right:0;top:48mm;text-align:center;font-size:14pt;color:#444}
+.arrow{position:absolute;left:0;right:0;bottom:2.5mm;text-align:center;font-size:11pt;color:#fff;background:#c0503f;padding:2mm 0;width:44mm;margin:0 auto;border-radius:2mm}
+.box{position:absolute;left:20mm;right:20mm;top:70mm;border:1mm solid #333;border-radius:4mm;padding:7mm;font-size:12pt;line-height:2}
+.box b{color:#c0503f}
+.mark4 div{position:absolute;width:16mm;height:16mm;border:1.2mm solid #333;border-radius:2mm}
+.mark4 .a{left:26mm;top:24mm;border-color:#c00}
+.mark4 .b{right:26mm;top:24mm;border-color:#06c}
+.mark4 .c{left:26mm;bottom:24mm;border-color:#090}
+.mark4 .d{right:26mm;bottom:24mm;border-color:#a0a}
 </style></head><body>
-<div class="page" style="background:#fff">
-  <div class="mark tl">正面左上</div><div class="mark tr">正面右上</div>
-  <div class="mark bl">正面左下</div><div class="mark br">正面右下</div>
-  <div class="up">↑</div>
-  <h1>第 1 面（正面）</h1>
-  <h2>这一面应该印在纸的正面</h2>
+
+<div class="page">
+  <div class="dm dm-tl">此面 <b>正</b> · 总第 1 页</div>
+  <div class="dm dm-tc">叠放：小号在上</div>
+  <div class="dm dm-bl">长边翻面</div>
+  <div class="dm dm-br">送纸边：下方红线这边先送</div>
+  <div class="mark4"><div class="a"></div><div class="b"></div><div class="c"></div><div class="d"></div></div>
+  <div class="big">第 1 面 · 正面</div>
+  <div class="sub">这一面朝上，说明纸放对了</div>
   <div class="box">
-    使用方法：<br>
-    1. 勾选「奇数页」导出这份测试页（只有第 1 面）<br>
-    2. 按你的习惯把纸翻面放回<br>
-    3. 再导出「偶数页」（第 2 面）<br>
-    4. 看背面：字是正的、四个角标记对齐 → 方向正确
+    四个角的彩色方框：<b>红左上 / 蓝右上 / 绿左下 / 紫右下</b><br>
+    打印完翻面时，看背面的方框颜色和位置对不对得上，就知道方向有没有错。
   </div>
+  <div class="arrow">下方红线 = 送纸边</div>
 </div>
-<div class="page" style="background:#fff">
-  <div class="mark tl">背面左上</div><div class="mark tr">背面右上</div>
-  <div class="mark bl">背面左下</div><div class="mark br">背面右下</div>
-  <div class="up">↑</div>
-  <h1>第 2 面（背面）</h1>
-  <h2>如果你看到这行字是正的，说明翻面方向对了</h2>
+
+<div class="page">
+  <div class="dm dm-tl">此面 <b>反</b> · 总第 2 页</div>
+  <div class="dm dm-tc">叠放：大号在上</div>
+  <div class="dm dm-bl">长边翻面</div>
+  <div class="dm dm-br">送纸边：下方红线这边先送</div>
+  <div class="mark4"><div class="a"></div><div class="b"></div><div class="c"></div><div class="d"></div></div>
+  <div class="big">第 2 面 · 背面</div>
+  <div class="sub">看到这行字是正的、方框颜色和正面一致 → 翻面方向正确</div>
   <div class="box">
-    如果这面的字是<b>倒着的</b>：说明你翻面的方向反了，换成"沿另一边翻"。<br>
-    如果四个角的标记<b>左右相反</b>：说明要把纸再转 180°。
+    <b>字倒过来了</b>：换另一边翻（上下翻代替左右翻）<br>
+    <b>字左右相反</b>：翻完再转 180°<br>
+    <b>颜色位置对不上</b>：翻法不对，重试一次
   </div>
+  <div class="arrow">下方红线 = 送纸边</div>
 </div>
+
 </body></html>"""
 
 

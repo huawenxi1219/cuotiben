@@ -287,7 +287,19 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
 .card .val { font-size:9pt; line-height:1.5; color:#000; }
 .card .blank { border:0.3mm dashed #ccc; height:%(blank)smm; border-radius:2mm; margin-top:2mm; }
 .foot { position:absolute; bottom:3mm; left:%(ml)smm; right:%(mr)smm;
-        display:flex; justify-content:space-between; font-size:8pt; color:#777; }
+        display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
+        font-size:8pt; color:#777; }
+.foot .fl { text-align:left; }
+.foot .fc { text-align:center; font-weight:600; color:#555; }
+.foot .fr { text-align:right; }
+.dm { position:absolute; font-size:6.5pt; color:#b0b0b0; }
+.dm b { color:#c0503f; }
+.dm-tl { left:4mm; top:2mm; }
+.dm-tc { left:50%%; top:2mm; transform:translateX(-50%%); }
+.dm-bl { left:4mm; bottom:8mm; }
+.dm-br { right:%(mr)smm; bottom:8mm; }
+.sendbar { position:absolute; left:50%%; transform:translateX(-50%%); bottom:1.2mm;
+           width:44mm; height:1.6mm; background:#d05a4a; border-radius:1mm; }
 .corner { position:absolute; right:%(mr)smm; top:2.2mm; border:0.35mm solid #999;
           border-radius:1.4mm; padding:0.5mm 2.2mm; font-size:8.5pt; font-weight:bold;
           color:#333; letter-spacing:0.5mm; }
@@ -397,13 +409,24 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False,
             out.append("<div class='page'>")
             out.append("<div class='corner'>%s</div>" % esc(subj))
             out.append("<div class='wm'>%s</div>" % esc(subj))
+            if parity in ("odd", "even"):
+                side = "正" if parity == "odd" else "反"
+                stack = "小号在上" if parity == "odd" else "大号在上"
+                out.append(
+                    "<div class='dm dm-tl'>此面 <b>%s</b> · 总第 %d 页</div>" % (side, _phys))
+                out.append("<div class='dm dm-tc'>叠放：%s</div>" % stack)
+                out.append("<div class='dm dm-bl'>长边翻面</div>")
+                out.append("<div class='dm dm-br'>送纸边：下方红线这边先送</div>")
+                out.append("<div class='sendbar'></div>")
             out.append("<div class='head'><b>%s · %s</b><span>第 %d / %d 页</span></div>"
                        % (esc(subj), mode_name, pi, total))
             for b in blocks:
                 out.append(_block_html(b["e"], mode, lay, lay.ml + b["x"],
                                        lay.mt + lay.top_h + b["y"],
                                        b["w"], b["h"], interactive))
-            out.append("<div class='foot'><span>%s · %s</span><span>第 %d / %d 页 · 总第 %d 页</span></div>"
+            out.append("<div class='foot'><span class='fl'>%s · %s</span>"
+                       "<span class='fc'>第 %d / %d 页 · 总第 %d 页</span>"
+                       "<span class='fr'></span></div>"
                        % (esc(subj), mode_name, pi, total, _phys))
             out.append("</div>")
     if not groups:
