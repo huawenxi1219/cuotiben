@@ -587,7 +587,8 @@ SCRIPT = """
             if (c !== card) { others += c.offsetHeight * SCALE; oc++; }
           });
           var maxH = avail - others - gp * (oc + 1);
-          if (nh > maxH) { nh = Math.max(15, Math.floor(maxH / 2.5) * 2.5); }
+          if (nh > maxH) { nh = Math.max(15, Math.floor(maxH / 2.5) * 2.5); window.__capped = true; }
+          else { window.__capped = false; }
         }
         var bottom = r0.top + nh / SCALE;
         gH.style.left = r0.left + 'px';
@@ -595,7 +596,7 @@ SCRIPT = """
         gH.style.top = bottom + 'px';
         var pgEl = card.closest('.page');
         var cnt = pgEl ? pgEl.querySelectorAll('.card').length : 1;
-        tip.textContent = '高 ' + nh.toFixed(1) + ' mm · 本页 ' + cnt + ' 题';
+        tip.textContent = '高 ' + nh.toFixed(1) + ' mm · 本页 ' + cnt + ' 题' + (window.__capped ? ' · 本页已满' : '');
         tip.style.left = (r0.left + r0.width + 8) + 'px';
         tip.style.top = (bottom - 10) + 'px';
       } else {
