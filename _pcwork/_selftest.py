@@ -183,6 +183,7 @@ def t_upload():
     j = json.loads(urllib.request.urlopen(req, timeout=20).read().decode())
     want(j.get("ok") and j.get("file"), "上传失败")
     created["file"] = j["file"]
+    _UPLOADED.append(j["file"])
     r = get("/img/" + j["file"])
     want(r.read()[:2] == b"\xff\xd8", "图片读不回来")
 
