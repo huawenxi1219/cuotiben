@@ -273,54 +273,74 @@ def _new_error(fields):
 TEST_SHEET = """<!doctype html><html><head><meta charset=utf-8><style>
 @page{size:A4;margin:0}
 *{box-sizing:border-box}
-body{margin:0;font-family:"Microsoft YaHei",sans-serif;color:#111}
+body{margin:0;font-family:"Microsoft YaHei",sans-serif;color:#000}
 .page{width:210mm;height:297mm;padding:12mm;position:relative;page-break-after:always;overflow:hidden}
 .page:last-child{page-break-after:auto}
-.dm{position:absolute;font-size:7pt;color:#999}
-.dm b{color:#c0503f}
-.dm-tl{left:6mm;top:4mm}.dm-tr{right:6mm;top:4mm}.dm-tc{left:50%;top:4mm;transform:translateX(-50%)}
-.dm-bl{left:6mm;bottom:6mm}.dm-br{right:6mm;bottom:6mm}
-.big{position:absolute;left:0;right:0;top:30mm;text-align:center;font-size:30pt;font-weight:bold}
-.sub{position:absolute;left:0;right:0;top:48mm;text-align:center;font-size:14pt;color:#444}
-.arrow{position:absolute;left:0;right:0;bottom:2.5mm;text-align:center;font-size:11pt;color:#fff;background:#c0503f;padding:2mm 0;width:44mm;margin:0 auto;border-radius:2mm}
-.box{position:absolute;left:20mm;right:20mm;top:70mm;border:1mm solid #333;border-radius:4mm;padding:7mm;font-size:12pt;line-height:2}
-.box b{color:#c0503f}
-.mark4 div{position:absolute;width:16mm;height:16mm;border:1.2mm solid #333;border-radius:2mm}
-.mark4 .a{left:26mm;top:24mm;border-color:#c00}
-.mark4 .b{right:26mm;top:24mm;border-color:#06c}
-.mark4 .c{left:26mm;bottom:24mm;border-color:#090}
-.mark4 .d{right:26mm;bottom:24mm;border-color:#a0a}
+.dm{position:absolute;font-size:8pt;color:#555}
+.dm b{color:#000}
+.dm-tl{left:6mm;top:5mm}.dm-tc{left:50%;top:5mm;transform:translateX(-50%)}
+.dm-bl{left:6mm;bottom:7mm}.dm-br{right:6mm;bottom:7mm}
+.db{color:#000;font-weight:800;font-size:9pt;border:0.6mm solid #000;border-radius:1mm;
+    padding:1mm 2mm;text-align:center;line-height:1.2}
+.mk{position:absolute;font-size:40pt;font-weight:800;line-height:1;text-align:center;color:#000}
+.mk .shp{display:block;font-size:26pt;line-height:1.2;margin-top:1mm}
+.mk-tl{left:20mm;top:24mm}.mk-tr{right:20mm;top:24mm}
+.mk-bl{left:20mm;bottom:24mm}.mk-br{right:20mm;bottom:24mm}
+.big{position:absolute;left:0;right:0;top:52mm;text-align:center;font-size:30pt;font-weight:800}
+.sub{position:absolute;left:0;right:0;top:70mm;text-align:center;font-size:13pt;color:#333}
+.box{position:absolute;left:18mm;right:18mm;top:92mm;border:0.8mm solid #000;border-radius:3mm;padding:6mm;font-size:11.5pt;line-height:1.9}
+.bar{position:absolute;left:50%;transform:translateX(-50%);bottom:2mm;width:52mm;height:2mm;background:#000}
+.cb{position:absolute;width:12mm;height:12mm;border:0 solid #000}
+.cb-tl{left:3mm;top:3mm;border-left-width:1.2mm;border-top-width:1.2mm}
+.cb-tr{right:3mm;top:3mm;border-right-width:1.2mm;border-top-width:1.2mm}
+.cb-bl{left:3mm;bottom:3mm;border-left-width:1.2mm;border-bottom-width:1.2mm}
+.cb-br{right:3mm;bottom:3mm;border-right-width:1.2mm;border-bottom-width:1.2mm}
 </style></head><body>
 
 <div class="page">
   <div class="dm dm-tl">此面 <b>正</b> · 总第 1 页</div>
-  <div class="dm dm-tc">叠放：小号在上</div>
+  <div class="dm dm-tc">叠放：<b>小号在上</b></div>
   <div class="dm dm-bl">长边翻面</div>
-  <div class="dm dm-br">送纸边：下方红线这边先送</div>
-  <div class="mark4"><div class="a"></div><div class="b"></div><div class="c"></div><div class="d"></div></div>
+  <div class="dm dm-br db">↓ 头朝下<br>这一边先送</div>
+  <div class="mk mk-tl">1<span class="shp">■</span></div>
+  <div class="mk mk-tr">2<span class="shp">●</span></div>
+  <div class="mk mk-bl">3<span class="shp">▲</span></div>
+  <div class="mk mk-br">4<span class="shp">◆</span></div>
   <div class="big">第 1 面 · 正面</div>
-  <div class="sub">这一面朝上，说明纸放对了</div>
+  <div class="sub">这一面朝上 = 纸放对了</div>
   <div class="box">
-    四个角的彩色方框：<b>红左上 / 蓝右上 / 绿左下 / 紫右下</b><br>
-    打印完翻面时，看背面的方框颜色和位置对不对得上，就知道方向有没有错。
+    四个角印着 <b>1■ 2● 3▲ 4◆</b>，黑白也能分清。<br><br>
+    <b>怎么用：</b><br>
+    ① 只打「奇数页」→ 出来这一张<br>
+    ② 翻面放回去，打「偶数页」<br>
+    ③ 看背面的 <b>1</b> 在哪个角：<br>
+    　　<b>左上</b> = 完全正确 ✅<br>
+    　　<b>右下</b> = 上下倒了 → 换另一边翻<br>
+    　　<b>右上</b> = 左右镜像 → 翻完再转 180°<br>
+    　　<b>左下</b> = 左右反了 → 换另一边翻
   </div>
-  <div class="arrow">下方红线 = 送纸边</div>
+  <div class="bar"></div><div class="cb cb-tl"></div><div class="cb cb-tr"></div><div class="cb cb-bl"></div><div class="cb cb-br"></div>
 </div>
 
 <div class="page">
   <div class="dm dm-tl">此面 <b>反</b> · 总第 2 页</div>
-  <div class="dm dm-tc">叠放：大号在上</div>
+  <div class="dm dm-tc">叠放：<b>大号在上</b></div>
   <div class="dm dm-bl">长边翻面</div>
-  <div class="dm dm-br">送纸边：下方红线这边先送</div>
-  <div class="mark4"><div class="a"></div><div class="b"></div><div class="c"></div><div class="d"></div></div>
+  <div class="dm dm-br db">↓ 头朝下<br>这一边先送</div>
+  <div class="mk mk-tl">1<span class="shp">■</span></div>
+  <div class="mk mk-tr">2<span class="shp">●</span></div>
+  <div class="mk mk-bl">3<span class="shp">▲</span></div>
+  <div class="mk mk-br">4<span class="shp">◆</span></div>
   <div class="big">第 2 面 · 背面</div>
-  <div class="sub">看到这行字是正的、方框颜色和正面一致 → 翻面方向正确</div>
+  <div class="sub">如果这行字是正的、1 在左上 → 方向正确</div>
   <div class="box">
-    <b>字倒过来了</b>：换另一边翻（上下翻代替左右翻）<br>
-    <b>字左右相反</b>：翻完再转 180°<br>
-    <b>颜色位置对不上</b>：翻法不对，重试一次
+    <b>1 在左上</b>：完美，以后都这么放。<br>
+    <b>1 在右下</b>（字倒着）：把纸上下翻过来再放。<br>
+    <b>1 在右上</b>（字镜像）：翻面后转 180°。<br>
+    <b>1 在左下</b>（字镜像+倒）：换另一边翻。<br><br>
+    确定好之后告诉我，我把设置固定下来。
   </div>
-  <div class="arrow">下方红线 = 送纸边</div>
+  <div class="bar"></div><div class="cb cb-tl"></div><div class="cb cb-tr"></div><div class="cb cb-bl"></div><div class="cb cb-br"></div>
 </div>
 
 </body></html>"""

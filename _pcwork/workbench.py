@@ -292,16 +292,16 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
 .foot .fl { text-align:left; }
 .foot .fc { text-align:center; font-weight:600; color:#555; }
 .foot .fr { text-align:right; }
-.dm { position:absolute; font-size:6.5pt; color:#b0b0b0; }
-.dm b { color:#c0503f; }
+.dm { position:absolute; font-size:6.5pt; color:#777; }
+.dm b { color:#000; }
 .dm-tl { left:4mm; top:2mm; }
 .dm-tc { left:50%%; top:2mm; transform:translateX(-50%%); }
 .dm-bl { left:4mm; bottom:8mm; }
 .dm-br { right:%(mr)smm; bottom:7mm; }
-.db { color:#c0503f; font-weight:700; font-size:8pt; text-align:center; line-height:1.25;
-      border:0.35mm solid #c0503f; border-radius:1.4mm; padding:0.8mm 1.6mm; }
+.db { color:#000; font-weight:800; font-size:8.5pt; text-align:center; line-height:1.2;
+      border:0.5mm solid #000; border-radius:1mm; padding:0.8mm 1.6mm; }
 .sendbar { position:absolute; left:50%%; transform:translateX(-50%%); bottom:1.2mm;
-           width:44mm; height:1.6mm; background:#d05a4a; border-radius:1mm; }
+           width:52mm; height:2mm; background:#000; border-radius:0.6mm; }
 .corner { position:absolute; right:%(mr)smm; top:2.2mm; border:0.35mm solid #999;
           border-radius:1.4mm; padding:0.5mm 2.2mm; font-size:8.5pt; font-weight:bold;
           color:#333; letter-spacing:0.5mm; }
