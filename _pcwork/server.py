@@ -505,13 +505,13 @@ def _mini_pdf(q):
     n_pages = max(2, min(24, n_pages))
     html = _mini_html(n_pages)
     if parity in ("odd", "even"):
-        parts = html.split("<div class='page'>")[1:]
+        parts = html.split("<div class='page'")[1:]
         if parity == "odd":
             keep = [p for i, p in enumerate(parts, 1) if i % 2 == 1]
         else:
             keep = [p for i, p in enumerate(parts, 1) if i % 2 == 0]
             keep = list(reversed(keep))
-        html = html.split("<div class='page'>")[0] + "".join("<div class='page'>" + p for p in keep) + "</body></html>"
+        html = html.split("<div class='page'")[0] + "".join("<div class='page'" + p for p in keep) + "</body></html>"
     tmp = os.path.join(HERE, "_mini_%d.pdf" % int(time.time() * 1000))
     wb.html_to_pdf(html, tmp)
     with open(tmp, "rb") as f:
@@ -533,14 +533,14 @@ def _test_pdf(q):
 
     html = _test_card_html(n_pages)
     if parity == "odd":
-        parts = html.split("<div class='page'>")[1:]
+        parts = html.split("<div class='page'")[1:]
         keep = [p for i, p in enumerate(parts, 1) if i % 2 == 1]
-        html = html.split("<div class='page'>")[0] + "".join("<div class='page'>" + p for p in keep) + "</body></html>"
+        html = html.split("<div class='page'")[0] + "".join("<div class='page'" + p for p in keep) + "</body></html>"
     elif parity == "even":
-        parts = html.split("<div class='page'>")[1:]
+        parts = html.split("<div class='page'")[1:]
         keep = [p for i, p in enumerate(parts, 1) if i % 2 == 0]
         keep = list(reversed(keep))
-        html = html.split("<div class='page'>")[0] + "".join("<div class='page'>" + p for p in keep) + "</body></html>"
+        html = html.split("<div class='page'")[0] + "".join("<div class='page'" + p for p in keep) + "</body></html>"
 
     tmp = os.path.join(HERE, "_test_%d.pdf" % int(time.time() * 1000))
     wb.html_to_pdf(html, tmp)
@@ -670,8 +670,8 @@ def _save_pstate(st):
 
 def _split_pages(html):
     """把整份 HTML 拆成 页头 + 页列表。"""
-    head, *parts = html.split("<div class='page'>")
-    return head, ["<div class='page'>" + p for p in parts]
+    head, *parts = html.split("<div class='page'")
+    return head, ["<div class='page'" + p for p in parts]
 
 
 def _pages_html(head, pages):
@@ -709,10 +709,10 @@ def _html_to_pngs(html, tag="p"):
     ts = int(time.time() * 1000)
     tmpd = os.path.join(HERE, "_p%dk_%d" % (time.time_ns() % 10000, ts % 100000))
     os.makedirs(tmpd, exist_ok=True)
-    head, *parts = html.split("<div class='page'>")
+    head, *parts = html.split("<div class='page'")
     pngs = []
     for i, part in enumerate(parts, 1):
-        doc = head + "<div class='page'>" + part
+        doc = head + "<div class='page'" + part
         if not doc.rstrip().endswith("</html>"):
             doc += "</body></html>"
         fp = os.path.join(tmpd, "p%02d.html" % i)
