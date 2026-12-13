@@ -675,6 +675,87 @@ async function sendFile(f) {
 })();
 </script></body></html>"""
 
+
+VIEW_HTML = """<!doctype html><html lang=zh><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#0F1017">
+<title>池鱼错题 · 手机查看</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;max-width:100%}
+html,body{overflow-x:hidden;max-width:100%}
+body{margin:0;background:#0F1017;color:#E8EBF5;font:15px/1.6 -apple-system,"Microsoft YaHei",sans-serif;padding:12px 12px 40px}
+h1{font-size:19px;margin:4px 0 2px}
+.sub{font-size:12px;color:#8B93A7;margin:0 0 12px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;margin-bottom:6px}
+.chip{padding:6px 13px;border-radius:999px;background:#1A1D28;border:1px solid #262A3A;color:#9AA3B8;white-space:nowrap;font-size:13px}
+.chip.on{background:#1781FF;border-color:#1781FF;color:#fff;font-weight:700}
+.item{background:#171926;border:1px solid #262A3A;border-radius:14px;padding:12px;margin-bottom:10px;width:100%}
+.item .top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#8B93A7;margin-bottom:6px;gap:8px}
+.item .top span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .code{color:#FF8A80;font-weight:700;font-size:13px}
+.item .q{font-size:15px;color:#E8EBF5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.item .more{font-size:12px;color:#5B6478;margin-top:6px}
+.badge{font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid #3A4159;color:#9AA3B8}
+.badge.ok{color:#9ECE6A;border-color:rgba(158,206,106,.5)}
+.badge.bad{color:#FF8A80;border-color:rgba(239,83,80,.5)}
+.badge.warn{color:#FFB74D;border-color:rgba(255,183,77,.5)}
+#mask{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;overflow:auto;padding:16px}
+#mask.on{display:block}
+.card{background:#171926;border:1px solid #262A3A;border-radius:16px;padding:16px;max-width:640px;margin:0 auto}
+.card h2{font-size:16px;margin:0 0 10px}
+.sec{font-size:12px;color:#8B93A7;margin-top:10px}
+.val{white-space:pre-wrap;font-size:14px;color:#DCE6FF}
+.card img{max-width:100%;border-radius:10px;margin-top:8px;display:block}
+.close{float:right;color:#8B93A7;font-size:20px;cursor:pointer}
+.empty{color:#8B93A7;text-align:center;padding:40px 0}
+</style></head><body>
+<h1>池鱼错题</h1>
+<p class=sub id=sub>正在加载…</p>
+<div class=chips id=chips></div>
+<div id=list><div class=empty>加载中…</div></div>
+<div id=mask><div class=card><span class=close id=close>×</span><div id=detail></div></div></div>
+<script>
+var STATE = {errors:[], subjects:{}};
+var cur = '';
+function esc(s){return String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function badge(s){var c = s==='已解决'?'ok':(s==='待查'?'warn':'bad');return '<span class="badge '+c+'">'+esc(s||'未解决')+'</span>'}
+function render(){
+  var box = document.getElementById('chips');
+  var items = [['', '全部 '+STATE.errors.length]].concat(Object.keys(STATE.subjects||{}).map(function(k){return [k,k+' '+STATE.subjects[k]]}));
+  box.innerHTML = items.map(function(x){return '<div class="chip '+(x[0]===cur?'on':'')+'" data-s="'+x[0]+'">'+x[1]+'</div>'}).join('');
+  box.querySelectorAll('.chip').forEach(function(el){el.onclick=function(){cur=el.dataset.s;render();}});
+  var rows = STATE.errors.filter(function(e){return !cur || e.subject===cur});
+  var list = document.getElementById('list');
+  if (!rows.length){ list.innerHTML = '<div class=empty>还没有错题</div>'; return; }
+  list.innerHTML = rows.slice().reverse().map(function(e){
+    var imgs = (e.imgs||[]).length ? '📷' : '';
+    return '<div class="item" data-id="'+e.id+'"><div class=top><span class=code>'+esc(e.code||e.no)+'</span>'+
+      '<span>'+esc(e.subject||'')+' · '+esc(e.time||'')+' '+badge(e.status)+'</span></div>'+
+      '<div class=q>'+esc(e.title||'（未填题干）')+'</div><div class=more>'+imgs+' 点开看错因和答案</div></div>';
+  }).join('');
+  list.querySelectorAll('.item').forEach(function(el){el.onclick=function(){show(el.dataset.id)}});
+}
+function show(id){
+  var e = STATE.errors.filter(function(x){return x.id===id})[0];
+  if (!e) return;
+  var h = '<h2>'+esc(e.code||e.no)+'　'+esc(e.subject||'')+'　'+badge(e.status)+'</h2>';
+  h += '<div class=sec>题干</div><div class=val>'+esc(e.title||'（空）')+'</div>';
+  (e.imgs||[]).forEach(function(u){h += '<img src="'+u+'">'});
+  if (e.mistake) h += '<div class=sec>错因</div><div class=val>'+esc(e.mistake)+'</div>';
+  if (e.idea) h += '<div class=sec>我的理解</div><div class=val>'+esc(e.idea)+'</div>';
+  if (e.answer) h += '<div class=sec>答案</div><div class=val>'+esc(e.answer)+'</div>';
+  document.getElementById('detail').innerHTML = h;
+  document.getElementById('mask').classList.add('on');
+}
+document.getElementById('close').onclick = function(){document.getElementById('mask').classList.remove('on')};
+document.getElementById('mask').onclick = function(ev){if(ev.target.id==='mask')this.classList.remove('on')};
+fetch('/api/state', {cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+  STATE = j;
+  document.getElementById('sub').textContent = '共 '+j.total+' 道错题 · '+(j.lan_ip||'');
+  render();
+}).catch(function(){document.getElementById('sub').textContent='连不上电脑，确认同一个 Wi-Fi'});
+</script></body></html>"""
+
 PHONE_MANIFEST = """{
   "name": "池鱼拍照",
   "short_name": "池鱼拍照",
@@ -906,6 +987,9 @@ class H(BaseHTTPRequestHandler):
                 self._json({"ok": True, "name": "池鱼Study电脑端", "errors": len(_errs()), "ip": _lan_ip()})
             elif p == "/lan/export":
                 self._send(lan_sync.build_zip(DATA_DIR) if lan_sync else b"", "application/zip")
+            elif p in ("/m", "/m/"):
+                self._send(VIEW_HTML, "text/html; charset=utf-8", 200,
+                           {"Cache-Control": "no-store, must-revalidate"})
             elif p in ("/phone", "/phone/"):
                 self._send(PHONE_HTML, "text/html; charset=utf-8", 200, {"Cache-Control": "no-store, must-revalidate"})
             elif p == "/phone/manifest.json":
@@ -1062,6 +1146,30 @@ class H(BaseHTTPRequestHandler):
                             break
                     _save_errs(rows)
                     self._json({"ok": True})
+                elif p == "/api/image/delete":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    fn = str(obj.get("file") or "")
+                    used = False
+                    for e in _errs():
+                        if fn in (e.get("images") or []):
+                            used = True
+                            break
+                        for arr in (e.get("field_images") or {}).values():
+                            if fn in (arr or []):
+                                used = True
+                                break
+                        if used:
+                            break
+                    if not fn or used:
+                        self._json({"ok": False, "error": "已被错题引用，不能删"}, 400)
+                        return
+                    fp = os.path.join(_img_dir(), os.path.basename(fn))
+                    try:
+                        if os.path.exists(fp):
+                            os.remove(fp)
+                        self._json({"ok": True})
+                    except BaseException as ex:
+                        self._json({"ok": False, "error": str(ex)}, 500)
                 elif p == "/api/attach":
                     obj = json.loads(body.decode("utf-8") or "{}")
                     eid = obj.get("id")

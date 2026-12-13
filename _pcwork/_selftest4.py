@@ -10,6 +10,31 @@ BASE = "http://127.0.0.1:8766"
 PASS, FAIL = [], []
 
 
+
+
+def _cleanup_orphan_images():
+    import glob, os
+    BASE = 'http://127.0.0.1:8766'
+    try:
+        st = json.loads(urllib.request.urlopen(BASE + '/api/state', timeout=15).read().decode())
+    except BaseException:
+        return
+    used = set()
+    for e in st['errors']:
+        for im in (e.get('images') or []):
+            used.add(im)
+        for arr in (e.get('field_images') or {}).values():
+            for im in (arr or []):
+                used.add(im)
+    for f in glob.glob(r'C:\myapp\data\images\*'):
+        b = os.path.basename(f)
+        if b in used:
+            continue
+        try:
+            post('/api/image/delete', {'file': b})
+        except BaseException:
+            pass
+
 def check(name, fn):
     try:
         fn()
@@ -122,6 +147,7 @@ tests = [
 for n, f in tests:
     check(n, f)
 
+_cleanup_orphan_images()
 print("=" * 50)
 print("通过 %d / %d" % (len(PASS), len(tests)))
 for n, m in FAIL:
