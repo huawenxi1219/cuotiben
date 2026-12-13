@@ -133,7 +133,7 @@ def _payload():
                 "field_images": e.get("field_images") or {},
                 "field_imgs": {k: ["/img/" + x for x in (v or []) if isinstance(x, str)]
                                for k, v in (e.get("field_images") or {}).items()},
-                "wide": e.get("wide") or "full",
+                "wide": e.get("wide") or "half",
                 "images": [x for x in (e.get("images") or []) if isinstance(x, str)],
                 "imgs": ["/img/" + x for x in (e.get("images") or []) if isinstance(x, str)],
             }
@@ -259,6 +259,7 @@ def _new_error(fields):
         "idea": fields.get("idea") or "",
         "answer": fields.get("answer") or "",
         "images": fields.get("images") or [],
+        "wide": fields.get("wide") or "half",
         "status": fields.get("status") or "未解决",
         "timestamp": int(_t.time() * 1000),
         "time": _t.strftime("%Y-%m-%d %H:%M"),

@@ -488,7 +488,8 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False,
 
     for _phys, (subj, pi, total, blocks) in enumerate(all_pages, 1):
         if True:
-            out.append("<div class='page' style='--fs:%.2f'>" % lay.font_scale)
+            out.append("<div class='page' style='--fs:%.2f' data-avail='%.1f' data-gap='%.1f'>"
+                       % (lay.font_scale, lay.avail_h, lay.card_gap))
             if interactive:
                 out.append("<div class='pguide' style='left:%.1fmm;top:%.1fmm;right:%.1fmm;bottom:%.1fmm'></div>"
                            % (lay.ml, lay.mt, lay.mr, lay.mb))
@@ -576,6 +577,18 @@ SCRIPT = """
       if (!mode || !r0) return;
       if (mode === 'h') {
         nh = Math.max(15, snap(sh + (e.clientY - sy) * SCALE, 2.5));
+        // 限制在本页内：不能把同页其它题挤到下一页
+        var pgEl = card.closest('.page');
+        if (pgEl && pgEl.dataset.avail) {
+          var avail = parseFloat(pgEl.dataset.avail);
+          var gp = parseFloat(pgEl.dataset.gap || '2.5');
+          var others = 0, oc = 0;
+          pgEl.querySelectorAll('.card').forEach(function(c){
+            if (c !== card) { others += c.offsetHeight * SCALE; oc++; }
+          });
+          var maxH = avail - others - gp * (oc + 1);
+          if (nh > maxH) { nh = Math.max(15, Math.floor(maxH / 2.5) * 2.5); }
+        }
         var bottom = r0.top + nh / SCALE;
         gH.style.left = r0.left + 'px';
         gH.style.width = r0.width + 'px';
