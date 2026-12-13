@@ -577,18 +577,28 @@ SCRIPT = """
       if (!mode || !r0) return;
       if (mode === 'h') {
         nh = Math.max(15, snap(sh + (e.clientY - sy) * SCALE, 2.5));
-        // 限制在本页内：不能把同页其它题挤到下一页
         var pgEl = card.closest('.page');
         if (pgEl && pgEl.dataset.avail) {
-          var avail = parseFloat(pgEl.dataset.avail);
-          var gp = parseFloat(pgEl.dataset.gap || '2.5');
-          var others = 0, oc = 0;
-          pgEl.querySelectorAll('.card').forEach(function(c){
-            if (c !== card) { others += c.offsetHeight * SCALE; oc++; }
-          });
-          var maxH = avail - others - gp * (oc + 1);
+          var availM = parseFloat(pgEl.dataset.avail);
+          var gapM = parseFloat(pgEl.dataset.gap || '2.5');
+          var all = Array.prototype.slice.call(pgEl.querySelectorAll('.card'));
+          var others = all.filter(function(c){ return c !== card; });
+          // 本页最多：整页高度 - 其它卡片最小高度 - 间距
+          var maxH = availM - gapM * all.length - 15 * others.length;
           if (nh > maxH) { nh = Math.max(15, Math.floor(maxH / 2.5) * 2.5); window.__capped = true; }
           else { window.__capped = false; }
+          // 实时：其它卡片按比例缩小/放大，填满剩余空间
+          if (others.length) {
+            var freeM = availM - nh - gapM * all.length;
+            var sumM = others.reduce(function(a,c){ return a + c.offsetHeight * SCALE; }, 0);
+            others.forEach(function(c){
+              var cur = c.offsetHeight * SCALE;
+              var h2 = sumM > 1 ? Math.max(15, cur * freeM / sumM) : Math.max(15, freeM / others.length);
+              h2 = Math.round(h2 / 0.5) * 0.5;
+              c.style.height = h2.toFixed(1) + 'mm';
+              c.dataset.flexh = h2.toFixed(1);
+            });
+          }
         }
         var bottom = r0.top + nh / SCALE;
         gH.style.left = r0.left + 'px';
@@ -614,8 +624,24 @@ SCRIPT = """
       if (!mode) return;
       var m = mode; mode = null;
       hideGuides();
-      if (m === 'h') save(card, card.offsetWidth * SCALE, nh);
-      else save(card, nw, card.offsetHeight * SCALE);
+      if (m === 'h') {
+        var pgEl2 = card.closest('.page');
+        var items = [{ id: card.dataset.eid, h: Math.round(nh * 10) / 10 }];
+        if (pgEl2) {
+          pgEl2.querySelectorAll('.card').forEach(function(c){
+            if (c !== card && c.dataset.flexh) {
+              items.push({ id: c.dataset.eid, h: Math.round(parseFloat(c.dataset.flexh) * 10) / 10 });
+              delete c.dataset.flexh;
+            }
+          });
+        }
+        fetch('/api/block/batch', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ items: items })
+        }).then(function(){ try { parent.postMessage('cuoti-refresh', '*'); } catch(e){} });
+      } else {
+        save(card, nw, card.offsetHeight * SCALE);
+      }
     });
   });
 })();

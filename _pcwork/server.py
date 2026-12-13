@@ -1584,6 +1584,25 @@ class H(BaseHTTPRequestHandler):
                             e["block_w"] = round((content_w - 2 * gap) / 3.0, 1)
                     _save_errs(rows)
                     self._json({"ok": True, "preset": preset, "count": len(rows)})
+                elif p == "/api/block/batch":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    items = obj.get("items") or []
+                    rows = _errs()
+                    idx = {_key(e): e for e in rows}
+                    n = 0
+                    for it in items:
+                        e = idx.get(str(it.get("id")))
+                        if not e:
+                            continue
+                        try:
+                            h = float(it.get("h") or 0)
+                        except BaseException:
+                            continue
+                        if h > 0:
+                            e["block_h"] = round(h, 1)
+                        n += 1
+                    _save_errs(rows)
+                    self._json({"ok": True, "count": n})
                 elif p == "/api/block":
                     if _printing():
                         self._json({"ok": False, "error": "正在打印中，暂时不能改排版"}, 409)
