@@ -144,6 +144,14 @@ tr.row:hover td{background:var(--panel2)}
 .duplex-box h3{font-size:13px;color:var(--accent)}
 .dup-steps{font-size:12px;color:var(--muted);line-height:1.7}
 .dup-tip{font-size:11px;color:#5b6478;margin-top:8px;line-height:1.6}
+/* 打印遮罩 */
+.print-mask{position:fixed;inset:0;background:rgba(6,8,14,.72);backdrop-filter:blur(2px);
+  z-index:99;display:grid;place-items:center}
+.pm-box{display:flex;flex-direction:column;align-items:center;gap:14px;color:#DCE6FF;font-size:15px}
+.pm-spin{width:38px;height:38px;border-radius:50%;border:4px solid rgba(255,255,255,.15);
+  border-top-color:#1781FF;animation:pmspin .8s linear infinite}
+@keyframes pmspin{to{transform:rotate(360deg)}}
+.is-printing .pane-left{pointer-events:none;opacity:.55}
 /* 双面进度提醒条 */
 .dup-banner{padding:10px 16px;background:rgba(255,183,77,.12);
   border-bottom:1px solid rgba(255,183,77,.4);font-size:13px;color:#FFB74D;line-height:1.8}
@@ -428,11 +436,13 @@ tr.row:hover td{background:var(--panel2)}
         <div class="field"><label>打印机</label>
           <select id="p_printer" style="width:100%"><option value="">（默认打印机）</option></select>
         </div>
-        <button class="btn primary" style="width:100%;margin-bottom:8px" onclick="doPrint('')">
+        <button class="btn primary" style="width:100%;margin-bottom:8px" class="btn-print" onclick="doPrint('')">
           🖨 一键打印（单面）</button>
+        <button class="btn ghost" style="width:100%;margin-bottom:10px;font-size:12px"
+                onclick="clearJobs()">🧹 清空打印队列（卡纸 / 多打了用）</button>
         <div class="toolbar" style="margin:0 0 10px;gap:6px">
-          <button class="btn" style="flex:1" onclick="doPrint('odd')">🖨 双面·奇数页</button>
-          <button class="btn" style="flex:1" onclick="doPrint('even')">🖨 双面·偶数页</button>
+          <button class="btn" style="flex:1" class="btn-print" onclick="doPrint('odd')">🖨 双面·奇数页</button>
+          <button class="btn" style="flex:1" class="btn-print" onclick="doPrint('even')">🖨 双面·偶数页</button>
         </div>
         <button class="btn primary" style="width:100%;margin-bottom:10px" onclick="exportFile('pdf')">
           📄 导出 PDF（单面）</button>
@@ -471,6 +481,9 @@ tr.row:hover td{background:var(--panel2)}
           <span id="paperInfo" style="color:#7AA2F7">装订边 20mm</span>
         </div>
         <div id="dupBanner" class="dup-banner" style="display:none"></div>
+        <div id="printMask" class="print-mask" style="display:none">
+          <div class="pm-box"><div class="pm-spin"></div><div>正在打印，请不要改排版…</div></div>
+        </div>
         <div class="preset-bar">
           <button class="btn" onclick="layoutPreset('auto')">⚡ 一键排版</button>
           <button class="btn" onclick="layoutPreset('full')">全宽</button>
@@ -833,6 +846,7 @@ function previewQuery() {
 }
 
 function refreshPreview() {
+  if (typeof PRINTING !== 'undefined' && PRINTING) return;
   const f = $('previewFrame');
   f.src = '/preview?' + previewQuery();
 }
@@ -873,6 +887,26 @@ async function dismissPending() {
   loadPrintStatus();
 }
 
+let PRINTING = false;
+function setPrinting(on) {
+  PRINTING = !!on;
+  const m = document.getElementById('printMask');
+  if (m) m.style.display = on ? 'grid' : 'none';
+  document.body.classList.toggle('is-printing', !!on);
+  document.querySelectorAll('#p_mode,#p_per,#p_bind,#p_subject,#p_printer,#p_unprinted,#p_mark,#p_evenrev,.btn-print')
+    .forEach(el => { if (el) el.disabled = !!on; });
+}
+
+async function clearJobs() {
+  if (!confirm('清空所有打印机的待打印任务？')) return;
+  try {
+    const j = await (await fetch('/api/print/clear', { method: 'POST',
+      headers: {'Content-Type':'application/json'}, body: '{}' })).json();
+    if (j.ok) toast('打印队列已清空，剩余 ' + (j.left || 0) + ' 个');
+    else alert('清空失败：' + (j.error || ''));
+  } catch (e) { alert('清空失败：' + e.message); }
+}
+
 async function doPrint(duplex) {
   const body = {
     mode: $('p_mode').value,
@@ -886,7 +920,8 @@ async function doPrint(duplex) {
     printer: $('p_printer') ? $('p_printer').value : ''
   };
   if (duplex === 'even' && !confirm('请确认纸已经翻好：有字那面朝下、黑线那一边朝里。\n\n继续打印偶数页？')) return;
-  toast(duplex ? '正在准备打印…' : '正在准备打印…');
+  toast('正在准备打印…');
+  setPrinting(true);
   try {
     const r = await fetch('/api/print', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
     const j = await r.json();
@@ -898,6 +933,8 @@ async function doPrint(duplex) {
     }
   } catch (e) {
     alert('打印失败：' + e.message);
+  } finally {
+    setPrinting(false);
   }
 }
 
@@ -1197,6 +1234,10 @@ function updatePaperInfo() {
 ['p_mode','p_per','p_bind','p_unprinted','p_mark'].forEach(id => {
   const el = document.getElementById(id);
   if (el) el.addEventListener('change', () => { savePrefs(); refreshPreview(); });
+});
+
+window.addEventListener('message', (e) => {
+  if (e.data === 'cuoti-refresh') { refreshPreview(); }
 });
 
 loadPrefs();

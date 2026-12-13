@@ -358,6 +358,11 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
         background:linear-gradient(180deg,rgba(122,162,247,0),rgba(122,162,247,.32)); }
 .gripR { position:absolute; top:0; bottom:0; right:0; width:4mm; cursor:ew-resize;
         background:linear-gradient(90deg,rgba(122,162,247,0),rgba(122,162,247,.32)); }
+.gline { position:absolute; z-index:50; pointer-events:none; }
+.gline-h { height:0; border-top:0.5mm dashed #1781FF; }
+.gline-v { width:0; border-left:0.5mm dashed #1781FF; }
+.gtip { position:absolute; z-index:51; pointer-events:none; background:#1781FF; color:#fff;
+        font-size:10pt; padding:1mm 2mm; border-radius:1mm; white-space:nowrap; }
 """
 
 
@@ -433,6 +438,17 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False,
         "mt": lay.mt, "mr": lay.mr, "mb": lay.mb, "ml": lay.ml,
         "pad": lay.card_pad, "gap": lay.card_gap, "blank": 50,
     }
+    if interactive:
+        css += """
+        html, body { background:#e8ebf1; }
+        body { padding:10mm 0 14mm; }
+        .page { margin:0 auto 12mm; background:#fff;
+                outline:0.5mm solid #7f8794; outline-offset:0;
+                box-shadow:0 1.5mm 6mm rgba(0,0,0,.18); }
+        .pguide { position:absolute; border:0.3mm dashed #b9c0cc; pointer-events:none; }
+        .psize { position:absolute; right:2.5mm; bottom:1.6mm; font-size:7pt; color:#8a93a3; }
+        .pgap { position:absolute; font-size:6.5pt; color:#aab1bd; }
+        """
     out = ["<!doctype html><html><head><meta charset='utf-8'>",
            "<style>%s</style></head><body data-cw='%.1f'>" % (css, lay.content_w)]
     mode_name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "错题卡")
@@ -455,6 +471,10 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False,
     for _phys, (subj, pi, total, blocks) in enumerate(all_pages, 1):
         if True:
             out.append("<div class='page' style='--fs:%.2f'>" % lay.font_scale)
+            if interactive:
+                out.append("<div class='pguide' style='left:%.1fmm;top:%.1fmm;right:%.1fmm;bottom:%.1fmm'></div>"
+                           % (lay.ml, lay.mt, lay.mr, lay.mb))
+                out.append("<div class='psize'>A4 %d × %d mm</div>" % (210, 297))
             out.append("<div class='corner'>%s</div>" % esc(subj))
             out.append("<div class='wm'>%s</div>" % esc(subj))
             if parity in ("odd", "even"):
@@ -498,6 +518,12 @@ SCRIPT = """
     if (Math.abs(w - CW / 3) < 6) return (CW - 5) / 3;
     return snap(w, 2.5);
   }
+  // 参考线
+  var gH = document.createElement('div'), gV = document.createElement('div'), tip = document.createElement('div');
+  gH.className = 'gline gline-h'; gV.className = 'gline gline-v'; tip.className = 'gtip';
+  [gH, gV, tip].forEach(function(x){ x.style.display = 'none'; document.body.appendChild(x); });
+  function hideGuides(){ gH.style.display = 'none'; gV.style.display = 'none'; tip.style.display = 'none'; }
+
   function save(card, w, h){
     if (!card.dataset.eid) return;
     fetch('/api/block', {
@@ -505,31 +531,57 @@ SCRIPT = """
       body: JSON.stringify({ id: card.dataset.eid,
                              w: Math.round(w * 10) / 10,
                              h: Math.round(h * 10) / 10 })
+    }).then(function(){
+      try { parent.postMessage('cuoti-refresh', '*'); } catch(e){}
     });
   }
+
   document.querySelectorAll('.card[data-eid]').forEach(function(card){
     var gB = card.querySelector('.gripB'), gR = card.querySelector('.gripR');
-    var mode = null, sy = 0, sx = 0, sh = 0, sw = 0;
+    var mode = null, sy = 0, sx = 0, sh = 0, sw = 0, nh = 0, nw = 0;
+    var r0 = null;
     if (gB) gB.addEventListener('mousedown', function(e){
-      mode = 'h'; sy = e.clientY; sh = card.offsetHeight * SCALE; e.preventDefault();
+      mode = 'h'; sy = e.clientY; sh = card.offsetHeight * SCALE;
+      r0 = card.getBoundingClientRect();
+      nh = sh;
+      gH.style.display = 'block'; tip.style.display = 'block';
+      e.preventDefault();
     });
     if (gR) gR.addEventListener('mousedown', function(e){
-      mode = 'w'; sx = e.clientX; sw = card.offsetWidth * SCALE; e.preventDefault();
+      mode = 'w'; sx = e.clientX; sw = card.offsetWidth * SCALE;
+      r0 = card.getBoundingClientRect();
+      nw = sw;
+      gV.style.display = 'block'; tip.style.display = 'block';
+      e.preventDefault();
     });
     window.addEventListener('mousemove', function(e){
-      if (!mode) return;
+      if (!mode || !r0) return;
       if (mode === 'h') {
-        var h = Math.max(15, snap(sh + (e.clientY - sy) * SCALE, 2.5));
-        card.style.height = h + 'mm';
+        nh = Math.max(15, snap(sh + (e.clientY - sy) * SCALE, 2.5));
+        var bottom = r0.top + nh / SCALE;
+        gH.style.left = r0.left + 'px';
+        gH.style.width = r0.width + 'px';
+        gH.style.top = bottom + 'px';
+        tip.textContent = '高 ' + nh.toFixed(1) + ' mm';
+        tip.style.left = (r0.left + r0.width + 8) + 'px';
+        tip.style.top = (bottom - 10) + 'px';
       } else {
-        var w = Math.max(35, snapW(sw + (e.clientX - sx) * SCALE));
-        card.style.width = w + 'mm';
+        nw = Math.max(35, snapW(sw + (e.clientX - sx) * SCALE));
+        var right = r0.left + nw / SCALE;
+        gV.style.top = r0.top + 'px';
+        gV.style.height = r0.height + 'px';
+        gV.style.left = right + 'px';
+        tip.textContent = '宽 ' + nw.toFixed(1) + ' mm';
+        tip.style.left = (right + 8) + 'px';
+        tip.style.top = (r0.top + 6) + 'px';
       }
     });
     window.addEventListener('mouseup', function(){
       if (!mode) return;
-      mode = null;
-      save(card, card.offsetWidth * SCALE, card.offsetHeight * SCALE);
+      var m = mode; mode = null;
+      hideGuides();
+      if (m === 'h') save(card, card.offsetWidth * SCALE, nh);
+      else save(card, nw, card.offsetHeight * SCALE);
     });
   });
 })();
