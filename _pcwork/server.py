@@ -1780,9 +1780,11 @@ class H(BaseHTTPRequestHandler):
                                 n = _print_pngs(pngs, printer)
                                 if q2["mark_printed"][0] == "1":
                                     try:
-                                        _o, _e = _rows_by_parity(q2, _errs())
-                                        if _e:
-                                            _mark_printed(_e)
+                                        _ids = set(pend.get("ids") or [])
+                                        _all = _errs()
+                                        _target = [x for x in _all if _key(x) in _ids] if _ids else _all
+                                        if _target:
+                                            _mark_printed(_target)
                                     except BaseException:
                                         pass
                                 st.pop(key, None)
@@ -1814,6 +1816,7 @@ class H(BaseHTTPRequestHandler):
                                         f.write(_pages_html(head, list(reversed(ev))))
                                     st[key] = {
                                         "pending": True,
+                                        "ids": [_key(x) for x in rows],
                                         "total": len(pages),
                                         "odd_pages": len(odd),
                                         "even_pages": len(ev),
@@ -1828,10 +1831,6 @@ class H(BaseHTTPRequestHandler):
                                     self._json({"ok": False, "error": "页面渲染失败"}, 500)
                                     return
                                 n = _print_pngs(pngs, printer)
-                                if q2["mark_printed"][0] == "1":
-                                    _odd_rows, _even_rows = _rows_by_parity(q2, rows)
-                                    if _odd_rows:
-                                        _mark_printed(_odd_rows)
                                 self._json({"ok": True, "pages": n, "printer": printer,
                                             "note": "奇数页", "pending_even": len(ev)})
                                 return
@@ -2025,6 +2024,13 @@ class H(BaseHTTPRequestHandler):
                     obj = json.loads(body.decode("utf-8") or "{}")
                     rec = _new_error(obj)
                     self._json({"ok": True, "no": rec["no"]})
+                elif p == "/api/printed/clear":
+                    rows = _errs()
+                    for e in rows:
+                        e["printed"] = False
+                        e.pop("printed_at", None)
+                    _save_errs(rows)
+                    self._json({"ok": True, "count": len(rows)})
                 elif p == "/api/printed":
                     obj = json.loads(body.decode("utf-8") or "{}")
                     eid = obj.get("id")

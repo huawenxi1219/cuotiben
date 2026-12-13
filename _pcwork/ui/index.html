@@ -408,6 +408,8 @@ tr.row:hover td{background:var(--panel2)}
       <div class="panel">
         <h3>输出设置</h3>
         <div id="printSummary" class="print-summary"></div>
+        <button class="btn ghost" style="width:100%;margin-bottom:10px;font-size:12px"
+                onclick="clearPrinted()">↺ 清空已打印标记（全部变回未打印）</button>
         <div class="field">
           <label>版本</label>
           <select id="p_mode" onchange="refreshPreview()">
@@ -933,6 +935,15 @@ function setPrinting(on) {
   document.body.classList.toggle('is-printing', !!on);
   document.querySelectorAll('#p_mode,#p_per,#p_bind,#p_subject,#p_printer,#p_unprinted,#p_mark,#p_evenrev,.btn-print')
     .forEach(el => { if (el) el.disabled = !!on; });
+}
+
+async function clearPrinted() {
+  if (!confirm('把所有题都设回「未打印」？（重打整本时用）')) return;
+  try {
+    const j = await (await fetch('/api/printed/clear', { method: 'POST',
+      headers: {'Content-Type':'application/json'}, body: '{}' })).json();
+    if (j.ok) { toast('已清空打印标记：' + j.count + ' 题'); await loadState(); }
+  } catch (e) { alert('操作失败：' + e.message); }
 }
 
 async function clearJobs() {
