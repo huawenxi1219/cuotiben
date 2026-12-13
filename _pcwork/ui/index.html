@@ -491,6 +491,7 @@ tr.row:hover td{background:var(--panel2)}
           <button class="btn" onclick="layoutPreset('third')">三分</button>
           <button class="btn" onclick="layoutClear()">↺ 清除自定义</button>
           <span style="font-size:12px;color:var(--muted)">预设在下面预览里拖动卡片边角也会自动吸附</span>
+          <span id="perTip" style="font-size:12px;color:#FFB74D;margin-left:auto"></span>
         </div>
         <iframe id="previewFrame" src="/preview"></iframe>
       </div>
@@ -846,6 +847,15 @@ function previewQuery() {
 }
 
 function refreshPreview() {
+  try {
+    const per = Number(p_per.value) || 0;
+    const tip = document.getElementById('perTip');
+    if (tip) {
+      tip.textContent = per
+        ? ('固定每页 ' + per + ' 题：卡片高度自动均分（想单题调高请选「自动填满」）')
+        : '自动填满：可拖动卡片底边调高、右边调宽';
+    }
+  } catch (e) {}
   if (typeof PRINTING !== 'undefined' && PRINTING) return;
   const f = $('previewFrame');
   f.src = '/preview?' + previewQuery();

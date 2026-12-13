@@ -159,6 +159,45 @@ def acquire_lock():
         return False
 
 
+
+
+def cleanup_empty(days=1):
+    """清理完全空白的「待分类」错题（不会有内容丢失的风险）。"""
+    try:
+        ep = os.path.join(DATA, "errors.jsonl")
+        if not os.path.exists(ep):
+            return 0
+        now = time.time()
+        keep, n = [], 0
+        with io.open(ep, encoding="utf-8-sig") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    e = json.loads(line)
+                except BaseException:
+                    keep.append(line)
+                    continue
+                empty = not any(str(e.get(k) or "").strip() for k in
+                                ("original", "mistake", "idea", "answer"))
+                empty = empty and not (e.get("images") or [])
+                old = (now - (e.get("timestamp") or 0) / 1000.0) > days * 86400
+                if empty and old and (e.get("subject") in ("待分类", "未分类", "")):
+                    n += 1
+                    continue
+                keep.append(json.dumps(e, ensure_ascii=False))
+        if n:
+            tmp = ep + ".tmp"
+            with io.open(tmp, "w", encoding="utf-8") as f:
+                f.write("\n".join(keep) + "\n")
+            os.replace(tmp, ep)
+            log("清理空白残留错题 %d 条" % n)
+        return n
+    except BaseException:
+        return 0
+
+
 def main():
     if not acquire_lock():
         return          # 已有守护在跑，直接退出
@@ -170,6 +209,7 @@ def main():
                 time.sleep(8)
             backup_once()
             cleanup_images()
+            cleanup_empty()
         except BaseException as e:
             log("循环异常 %s" % e)
         time.sleep(300)

@@ -1958,6 +1958,13 @@ class H(BaseHTTPRequestHandler):
                         threading.Thread(target=_bg, daemon=True).start()
                     self._json(res)
                 elif p == "/api/create":
+                    _obj0 = json.loads(body.decode("utf-8") or "{}")
+                    _has = any(str(_obj0.get(k) or "").strip() for k in
+                               ("original", "mistake", "idea", "answer"))
+                    _has = _has or bool(_obj0.get("images"))
+                    if not _has:
+                        self._json({"ok": False, "error": "内容是空的，没有建题"}, 400)
+                        return
                     obj = json.loads(body.decode("utf-8") or "{}")
                     rec = _new_error(obj)
                     self._json({"ok": True, "no": rec["no"]})

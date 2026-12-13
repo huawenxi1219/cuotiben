@@ -225,8 +225,9 @@ class Layout:
         return chosen
 
     def _stretch(self, pages):
-        """按行重排 y 坐标，把卡片撑满整页（不重叠）。"""
+        """同页所有卡片等高，并撑满整页：拖大一张时页内题数不变，只微调字号。"""
         H = self.avail_h
+        G = self.card_gap
         for pg in pages:
             if not pg:
                 continue
@@ -234,18 +235,21 @@ class Layout:
             groups = []
             for ry in ys:
                 groups.append([b for b in pg if round(b["y"], 1) == ry])
-            heights = [max(b["h"] for b in grp) for grp in groups]
-            used = sum(heights) + self.card_gap * (len(groups) - 1) if groups else 0.0
-            free = H - used
-            if free > 1.0 and groups:
-                add = free / len(groups)
-                heights = [hh + add for hh in heights]
+            n = len(groups)
+            if n == 0:
+                continue
+            target = (H - G * (n - 1)) / n
+            heights = [max(target, max(b["h"] for b in grp)) for grp in groups]
+            total = sum(heights) + G * (n - 1)
+            if total > H + 0.01:
+                k = (H - G * (n - 1)) / max(0.001, sum(heights))
+                heights = [hh * k for hh in heights]
             y = 0.0
             for grp, hh in zip(groups, heights):
                 for b in grp:
                     b["y"] = y
                     b["h"] = hh
-                y += hh + self.card_gap
+                y += hh + G
 
     def _pack_once(self, errors):
         """把题目按宽/窄块流式摆进页面，返回 [ [ {e,x,y,w,h} ] , ... ]"""
@@ -415,8 +419,12 @@ def _block_html(e, mode, lay, left, top, wmm, hmm, interactive):
         inner_cls = "body cols2"
     extra = ""
     if interactive:
-        extra = ("<div class='grip gripB' title='拖动调高'></div>"
-                 "<div class='grip gripR' title='拖动调宽'></div>")
+        if getattr(lay, 'per_page', 0):
+            # 固定每页题数时，高度由引擎均分，只允许调宽
+            extra = "<div class='grip gripR' title='拖动调宽'></div>"
+        else:
+            extra = ("<div class='grip gripB' title='拖动调高'></div>"
+                     "<div class='grip gripR' title='拖动调宽'></div>")
     return ("<div class='card' data-eid='%s' style='left:%.1fmm;top:%.1fmm;width:%.1fmm;height:%.1fmm'>"
             "<div class='%s'>%s</div>%s</div>"
             % (esc(str(e.get("_eid") or "")), left, top, wmm, hmm,
@@ -562,7 +570,9 @@ SCRIPT = """
         gH.style.left = r0.left + 'px';
         gH.style.width = r0.width + 'px';
         gH.style.top = bottom + 'px';
-        tip.textContent = '高 ' + nh.toFixed(1) + ' mm';
+        var pgEl = card.closest('.page');
+        var cnt = pgEl ? pgEl.querySelectorAll('.card').length : 1;
+        tip.textContent = '高 ' + nh.toFixed(1) + ' mm · 本页 ' + cnt + ' 题';
         tip.style.left = (r0.left + r0.width + 8) + 'px';
         tip.style.top = (bottom - 10) + 'px';
       } else {
