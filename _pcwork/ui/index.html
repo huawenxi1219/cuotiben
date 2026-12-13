@@ -395,9 +395,8 @@ tr.row:hover td{background:var(--panel2)}
         <div class="field">
           <label>版本</label>
           <select id="p_mode" onchange="refreshPreview()">
-            <option value="remind">提醒卡（只记错因）</option>
-            <option value="answer">答案版（对答案）</option>
-            <option value="question">题目版（带留白）</option>
+            <option value="answer">完整版（题干+错因+理解+答案）</option>
+            <option value="remind">精简版（题干+错因+理解）</option>
           </select>
         </div>
         <div class="field">
@@ -875,7 +874,6 @@ async function dismissPending() {
 }
 
 async function doPrint(duplex) {
-  const prefs = getPrefs ? getPrefs() : {};
   const body = {
     mode: $('p_mode').value,
     per_page: Number($('p_per').value) || 0,

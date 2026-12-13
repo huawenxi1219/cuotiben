@@ -127,6 +127,7 @@ class Layout:
         # 页眉 / 页脚
         self.top_h = 8.0
         self.foot_h = 6.0
+        self.font_scale = 1.0
         self.avail_h = A4_H - self.mt - self.mb - self.top_h - self.foot_h
         # 栅格（mm）：吸附步长
         self.grid = 2.5
@@ -186,7 +187,7 @@ class Layout:
             except BaseException:
                 bh = 0
             h += bh if bh > 0 else 55.0
-        return h + 2.0
+        return (h + 2.0) * self.font_scale
 
     def block_h(self, e, width_mm=None):
         """最终高度：用户拖过就用拖的，否则按内容 + 内边距。"""
@@ -202,6 +203,51 @@ class Layout:
 
     # ---------- 拼图式排版 ----------
     def pack(self, errors):
+        """每页 N 题时自动缩放字号，直到能排满；再撑满页面。"""
+        if not self.per_page:
+            return self._pack_once(errors)
+        base = self.font_scale
+        chosen = None
+        for fs in (1.0, 0.96, 0.92, 0.88, 0.84, 0.8, 0.76, 0.72, 0.68, 0.64, 0.6):
+            self.font_scale = fs
+            pages = self._pack_once(errors)
+            if not pages:
+                chosen = pages
+                break
+            ok = all(len(pg) == self.per_page for pg in pages[:-1])
+            if ok and len(pages[-1]) <= self.per_page:
+                chosen = pages
+                break
+        if chosen is None:
+            self.font_scale = base
+            chosen = self._pack_once(errors)
+        self._stretch(chosen)
+        return chosen
+
+    def _stretch(self, pages):
+        """按行重排 y 坐标，把卡片撑满整页（不重叠）。"""
+        H = self.avail_h
+        for pg in pages:
+            if not pg:
+                continue
+            ys = sorted(set(round(b["y"], 1) for b in pg))
+            groups = []
+            for ry in ys:
+                groups.append([b for b in pg if round(b["y"], 1) == ry])
+            heights = [max(b["h"] for b in grp) for grp in groups]
+            used = sum(heights) + self.card_gap * (len(groups) - 1) if groups else 0.0
+            free = H - used
+            if free > 1.0 and groups:
+                add = free / len(groups)
+                heights = [hh + add for hh in heights]
+            y = 0.0
+            for grp, hh in zip(groups, heights):
+                for b in grp:
+                    b["y"] = y
+                    b["h"] = hh
+                y += hh + self.card_gap
+
+    def _pack_once(self, errors):
         """把题目按宽/窄块流式摆进页面，返回 [ [ {e,x,y,w,h} ] , ... ]"""
         pages = []
         page = []
@@ -280,13 +326,13 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
 .card { position:absolute; border:0.35mm solid #999; border-radius:2.5mm;
         padding:%(pad)smm; overflow:hidden; background:#fff; }
 .body.cols2 { column-count:2; column-gap:5mm; }
-.card .no { color:#a33; font-weight:bold; font-size:11pt; }
+.card .no { color:#a33; font-weight:bold; font-size:calc(11pt * var(--fs,1)); }
 .card .qimg { max-width: 100%%; max-height: 88mm; display: block; margin: 1.5mm 0; border-radius: 1mm; }
 .q { font-size:10.5pt; line-height:1.55; margin-top:1mm; }
-.card .sec { font-size:9pt; color:#555; margin-top:1.6mm; }
-.card .val { font-size:9pt; line-height:1.5; color:#000; }
+.card .sec { font-size:calc(9pt * var(--fs,1)); color:#555; margin-top:1.6mm; }
+.card .val { font-size:calc(9pt * var(--fs,1)); line-height:1.5; color:#000; }
 .card .blank { border:0.3mm dashed #ccc; height:%(blank)smm; border-radius:2mm; margin-top:2mm; }
-.foot { position:absolute; bottom:3mm; left:%(ml)smm; right:%(mr)smm;
+.foot { position:absolute; bottom:9mm; left:%(ml)smm; right:%(mr)smm;
         display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
         font-size:8pt; color:#777; }
 .foot .fl { text-align:left; }
@@ -294,13 +340,13 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
 .foot .fr { text-align:right; }
 .dm { position:absolute; font-size:6.5pt; color:#777; }
 .dm b { color:#000; }
-.dm-tl { left:4mm; top:2mm; }
-.dm-tc { left:50%%; top:2mm; transform:translateX(-50%%); }
-.dm-bl { left:4mm; bottom:8mm; }
-.dm-br { right:%(mr)smm; bottom:7mm; }
+.dm-tl { left:9mm; top:9mm; }
+.dm-tc { left:50%%; top:9mm; transform:translateX(-50%%); }
+.dm-bl { left:9mm; bottom:20mm; }
+.dm-br { right:%(mr)smm; bottom:18mm; }
 .db { color:#000; font-weight:800; font-size:8.5pt; text-align:center; line-height:1.2;
       border:0.5mm solid #000; border-radius:1mm; padding:0.8mm 1.6mm; }
-.sendbar { position:absolute; left:50%%; transform:translateX(-50%%); bottom:1.2mm;
+.sendbar { position:absolute; left:50%%; transform:translateX(-50%%); bottom:14mm;
            width:52mm; height:2mm; background:#000; border-radius:0.6mm; }
 .corner { position:absolute; right:%(mr)smm; top:2.2mm; border:0.35mm solid #999;
           border-radius:1.4mm; padding:0.5mm 2.2mm; font-size:8.5pt; font-weight:bold;
@@ -408,7 +454,7 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False,
 
     for _phys, (subj, pi, total, blocks) in enumerate(all_pages, 1):
         if True:
-            out.append("<div class='page'>")
+            out.append("<div class='page' style='--fs:%.2f'>" % lay.font_scale)
             out.append("<div class='corner'>%s</div>" % esc(subj))
             out.append("<div class='wm'>%s</div>" % esc(subj))
             if parity in ("odd", "even"):
