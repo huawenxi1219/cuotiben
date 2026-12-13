@@ -297,7 +297,9 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
 .dm-tl { left:4mm; top:2mm; }
 .dm-tc { left:50%%; top:2mm; transform:translateX(-50%%); }
 .dm-bl { left:4mm; bottom:8mm; }
-.dm-br { right:%(mr)smm; bottom:8mm; }
+.dm-br { right:%(mr)smm; bottom:7mm; }
+.db { color:#c0503f; font-weight:700; font-size:8pt; text-align:center; line-height:1.25;
+      border:0.35mm solid #c0503f; border-radius:1.4mm; padding:0.8mm 1.6mm; }
 .sendbar { position:absolute; left:50%%; transform:translateX(-50%%); bottom:1.2mm;
            width:44mm; height:1.6mm; background:#d05a4a; border-radius:1mm; }
 .corner { position:absolute; right:%(mr)smm; top:2.2mm; border:0.35mm solid #999;
@@ -416,7 +418,7 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False,
                     "<div class='dm dm-tl'>此面 <b>%s</b> · 总第 %d 页</div>" % (side, _phys))
                 out.append("<div class='dm dm-tc'>叠放：%s</div>" % stack)
                 out.append("<div class='dm dm-bl'>长边翻面</div>")
-                out.append("<div class='dm dm-br'>送纸边：下方红线这边先送</div>")
+                out.append("<div class='dm dm-br db'>↓ 头朝下<br>这一边先送</div>")
                 out.append("<div class='sendbar'></div>")
             out.append("<div class='head'><b>%s · %s</b><span>第 %d / %d 页</span></div>"
                        % (esc(subj), mode_name, pi, total))
