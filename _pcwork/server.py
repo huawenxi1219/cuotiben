@@ -278,23 +278,23 @@ body{margin:0;font-family:"Microsoft YaHei",sans-serif;color:#000}
 .page:last-child{page-break-after:auto}
 .dm{position:absolute;font-size:8pt;color:#555}
 .dm b{color:#000}
-.dm-tl{left:6mm;top:5mm}.dm-tc{left:50%;top:5mm;transform:translateX(-50%)}
-.dm-bl{left:6mm;bottom:7mm}.dm-br{right:6mm;bottom:7mm}
+.dm-tl{left:10mm;top:10mm}.dm-tc{left:50%;top:10mm;transform:translateX(-50%)}
+.dm-bl{left:10mm;bottom:20mm}.dm-br{right:10mm;bottom:18mm}
 .db{color:#000;font-weight:800;font-size:9pt;border:0.6mm solid #000;border-radius:1mm;
     padding:1mm 2mm;text-align:center;line-height:1.2}
 .mk{position:absolute;font-size:40pt;font-weight:800;line-height:1;text-align:center;color:#000}
 .mk .shp{display:block;font-size:26pt;line-height:1.2;margin-top:1mm}
-.mk-tl{left:20mm;top:24mm}.mk-tr{right:20mm;top:24mm}
-.mk-bl{left:20mm;bottom:24mm}.mk-br{right:20mm;bottom:24mm}
+.mk-tl{left:24mm;top:28mm}.mk-tr{right:24mm;top:28mm}
+.mk-bl{left:24mm;bottom:30mm}.mk-br{right:24mm;bottom:30mm}
 .big{position:absolute;left:0;right:0;top:52mm;text-align:center;font-size:30pt;font-weight:800}
 .sub{position:absolute;left:0;right:0;top:70mm;text-align:center;font-size:13pt;color:#333}
 .box{position:absolute;left:18mm;right:18mm;top:92mm;border:0.8mm solid #000;border-radius:3mm;padding:6mm;font-size:11.5pt;line-height:1.9}
-.bar{position:absolute;left:50%;transform:translateX(-50%);bottom:2mm;width:52mm;height:2mm;background:#000}
+.bar{position:absolute;left:50%;transform:translateX(-50%);bottom:13mm;width:52mm;height:2mm;background:#000}
 .cb{position:absolute;width:12mm;height:12mm;border:0 solid #000}
-.cb-tl{left:3mm;top:3mm;border-left-width:1.2mm;border-top-width:1.2mm}
-.cb-tr{right:3mm;top:3mm;border-right-width:1.2mm;border-top-width:1.2mm}
-.cb-bl{left:3mm;bottom:3mm;border-left-width:1.2mm;border-bottom-width:1.2mm}
-.cb-br{right:3mm;bottom:3mm;border-right-width:1.2mm;border-bottom-width:1.2mm}
+.cb-tl{left:9mm;top:9mm;border-left-width:1.2mm;border-top-width:1.2mm}
+.cb-tr{right:9mm;top:9mm;border-right-width:1.2mm;border-top-width:1.2mm}
+.cb-bl{left:9mm;bottom:9mm;border-left-width:1.2mm;border-bottom-width:1.2mm}
+.cb-br{right:9mm;bottom:9mm;border-right-width:1.2mm;border-bottom-width:1.2mm}
 </style></head><body>
 
 <div class="page">
@@ -346,80 +346,202 @@ body{margin:0;font-family:"Microsoft YaHei",sans-serif;color:#000}
 </body></html>"""
 
 
-def _sheet_page(n, total):
-    """生成测试样例的第 n 页（黑白、数字+形状、四角标记）。"""
+_MINI_CSS = """
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei",sans-serif;color:#000;background:#fff}
+.page{width:210mm;height:297mm;position:relative;overflow:hidden;page-break-after:always;background:#fff}
+.page:last-child{page-break-after:auto}
+.n{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;
+   font-size:150pt;font-weight:800;line-height:1}
+.cap{position:absolute;left:0;right:0;top:32%;transform:translateY(-50%);text-align:center;
+     font-size:11pt;color:#666}
+.cap2{position:absolute;left:0;right:0;top:66%;text-align:center;font-size:14pt;color:#333}
+/* 黑线在"上边"：这一边先送进打印机 */
+.edge{position:absolute;left:0;right:0;top:6mm;height:1.6mm;background:#000}
+.edgetip{position:absolute;left:0;right:0;top:9mm;text-align:center;font-size:11pt;font-weight:800}
+/* 四角小标记 */
+.c{position:absolute;font-size:11pt;color:#888}
+.c1{left:14mm;top:26mm}.c2{right:14mm;top:26mm}.c3{left:14mm;bottom:16mm}.c4{right:14mm;bottom:16mm}
+.mk{position:absolute;font-size:20pt;font-weight:800;color:#000}
+.m1{left:14mm;top:34mm}.m2{right:14mm;top:34mm}.m3{left:14mm;bottom:24mm}.m4{right:14mm;bottom:24mm}
+.dm{position:absolute;font-size:8pt;color:#555}
+.dt{left:14mm;bottom:9mm}
+"""
+
+
+def _mini_page(n, total):
     side = "正" if n % 2 == 1 else "反"
-    stack = "小号在上" if n % 2 == 1 else "大号在上"
+    batch = "第一批（奇数页）" if n % 2 == 1 else "第二批（偶数页）"
     return (
         "<div class='page'>"
-        "<div class='dm dm-tl'>此面 <b>%s</b> · 第 %d 页 / 共 %d 页</div>"
+        "<div class='edge'></div>"
+        "<div class='edgetip'>▲ 黑线这一边，先送进打印机 ▲</div>"
+        "<div class='cap'>第 %d 面 / 共 %d 面 · %s</div>" % (n, total, batch)
+        + "<div class='n'>%d</div>" % n
+        + "<div class='cap2'>此面 <b>%s</b></div>" % side
+        + "<div class='mk m1'>1</div><div class='mk m2'>2</div>"
+          "<div class='mk m3'>3</div><div class='mk m4'>4</div>"
+        + "<div class='dm dt'>四角 1 2 3 4 对得上 = 方向正确</div>"
+          "</div>"
+    )
+
+
+def _mini_html(n_pages):
+    head = ("<!doctype html><html><head><meta charset=utf-8><style>"
+            + _MINI_CSS + "</style></head><body>")
+    return head + "".join(_mini_page(i, n_pages) for i in range(1, n_pages + 1)) + "</body></html>"
+
+
+_TEST_CARD_CSS = """
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei",sans-serif;color:#000;background:#fff}
+.page{width:210mm;height:297mm;position:relative;overflow:hidden;page-break-after:always;background:#fff}
+.page:last-child{page-break-after:auto}
+
+/* 页眉 */
+.head{position:absolute;left:40mm;right:24mm;top:13mm;display:flex;justify-content:space-between;
+      align-items:flex-end;border-bottom:0.35mm solid #000;padding-bottom:1.2mm;font-size:11pt}
+.head b{font-size:13pt}
+.subj{position:absolute;right:9mm;top:9mm;border:0.45mm solid #000;border-radius:1mm;
+      padding:0.8mm 2.5mm;font-size:9pt;font-weight:700}
+
+/* 内容区（模拟错题卡片） */
+.box{position:absolute;left:40mm;right:24mm;top:36mm;bottom:54mm;
+     border:0.6mm solid #000;border-radius:2mm;padding:6mm;display:flex;
+     flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.box .t{font-size:36pt;font-weight:800;letter-spacing:2mm}
+.box .s{font-size:11pt;color:#444;margin-top:6mm;line-height:2}
+.qno{position:absolute;left:3mm;top:3mm;font-size:9pt;font-weight:700}
+
+/* 装订边 */
+.bind{position:absolute;left:20mm;top:0;bottom:0;border-left:0.4mm dashed #666}
+.bindt{position:absolute;left:6mm;top:50%;transform:rotate(-90deg);transform-origin:left top;
+       font-size:8pt;color:#555;white-space:nowrap}
+
+/* 页脚 */
+.foot{position:absolute;left:40mm;right:24mm;bottom:9mm;text-align:center;font-size:9pt;color:#333}
+
+/* 四角标记 */
+.cb{position:absolute;width:12mm;height:12mm;border:0 solid #000}
+.cb-tl{left:9mm;top:9mm;border-left-width:1mm;border-top-width:1mm}
+.cb-tr{right:9mm;top:9mm;border-right-width:1mm;border-top-width:1mm}
+.cb-bl{left:9mm;bottom:9mm;border-left-width:1mm;border-bottom-width:1mm}
+.cb-br{right:9mm;bottom:9mm;border-right-width:1mm;border-bottom-width:1mm}
+
+.mk{position:absolute;font-size:24pt;font-weight:800;line-height:1;text-align:center}
+.mk .shp{display:block;font-size:16pt;line-height:1.2;margin-top:0.5mm}
+.mk-tl{left:24mm;top:20mm}
+.mk-tr{right:10mm;top:20mm}
+.mk-bl{left:24mm;bottom:34mm}
+.mk-br{right:10mm;bottom:34mm}
+
+/* 双面说明 */
+.dm{position:absolute;font-size:8pt;color:#333}
+.dm b{color:#000}
+.dm-tl{left:24mm;top:8mm}
+.dm-tc{left:50%;top:8mm;transform:translateX(-50%)}
+.dm-bl{left:40mm;bottom:24mm}
+.dm-br{right:24mm;bottom:23mm}
+.db{font-weight:800;font-size:9pt;border:0.6mm solid #000;border-radius:1mm;
+    padding:1mm 2mm;text-align:center;line-height:1.25;font-style:normal}
+
+/* 送纸边 */
+.bar{position:absolute;left:50%;transform:translateX(-50%);bottom:14mm;
+     width:60mm;height:2.2mm;background:#000;border-radius:0.8mm}
+"""
+
+
+def _sheet_page(n, total):
+    """测试卡第 n 面（黑白、定位标记齐全）。"""
+    side = "正" if n % 2 == 1 else "反"
+    stack = "小号在上" if n % 2 == 1 else "大号在上"
+    batch = "第一批（奇数页）" if n % 2 == 1 else "第二批（偶数页）"
+    partner = n + 1 if n % 2 == 1 else n - 1
+    return (
+        "<div class='page'>"
+        "<div class='cb cb-tl'></div><div class='cb cb-tr'></div>"
+        "<div class='cb cb-bl'></div><div class='cb cb-br'></div>"
+        "<div class='dm dm-tl'>此面 <b>%s</b> · 第 %d 面 / 共 %d 面</div>"
         "<div class='dm dm-tc'>叠放：<b>%s</b></div>"
-        "<div class='dm dm-bl'>长边翻面</div>"
-        "<div class='dm dm-br db'>↓ 头朝下<br>这一边先送</div>"
+        "<div class='subj'>数学</div>"
+        "<div class='head'><b>数学 · 提醒卡</b><span>第 %d 面 / 共 %d 面 · %s</span></div>"
+        "<div class='bind'></div><div class='bindt'>装订边 20mm</div>"
         "<div class='mk mk-tl'>1<span class=\"shp\">■</span></div>"
         "<div class='mk mk-tr'>2<span class=\"shp\">●</span></div>"
         "<div class='mk mk-bl'>3<span class=\"shp\">▲</span></div>"
         "<div class='mk mk-br'>4<span class=\"shp\">◆</span></div>"
-        "<div class='big'>第 %d 页</div>"
-        "<div class='sub'>%s</div>"
         "<div class='box'>"
-        "这是第 <b>%d</b> 页（%s）。<br>"
-        "翻面打完后，检查：<b>这一页的背面应该是第 %d 页</b>。<br>"
-        "四角 1■ 2● 3▲ 4◆ 的位置对不对得上。"
+        "<div class='qno'>数学-00%d</div>"
+        "<div class='t'>题目内容</div>"
+        "<div class='s'>这是第 %d 面（%s）<br>"
+        "这一面的背面应该是第 %d 面<br>"
+        "四角 1■ 2● 3▲ 4◆ 位置对得上 = 方向正确</div>"
         "</div>"
+        "<div class='foot'>第 %d 面 / 共 %d 面 · 总第 %d 面</div>"
+        "<div class='dm dm-bl'>长边翻面</div>"
+        "<div class='dm dm-br db'>↓ 头朝下<br>这一边先送</div>"
         "<div class='bar'></div>"
-        "<div class='cb cb-tl'></div><div class='cb cb-tr'></div>"
-        "<div class='cb cb-bl'></div><div class='cb cb-br'></div>"
         "</div>"
-        % (side, n, total, stack, n,
-           ("正面（第一批打印）" if n % 2 == 1 else "背面（第二批打印）"),
-           n, ("正面" if n % 2 == 1 else "背面"),
-           n + 1 if n % 2 == 1 else n - 1)
+        % (side, n, total, stack, n, total, batch,
+           min(9, max(1, n)), n, ("正面" if n % 2 == 1 else "背面"), partner, n, total, n)
     )
+
+
+def _test_card_html(n_pages):
+    head = ("<!doctype html><html><head><meta charset=utf-8><style>"
+            + _TEST_CARD_CSS + "</style></head><body>")
+    body = "".join(_sheet_page(i, n_pages) for i in range(1, n_pages + 1))
+    return head + body + "</body></html>"
+
+
+def _mini_pdf(q):
+    parity = (q.get("duplex") or [""])[0] or None
+    try:
+        n_pages = int((q.get("pages") or ["6"])[0])
+    except BaseException:
+        n_pages = 6
+    n_pages = max(2, min(24, n_pages))
+    html = _mini_html(n_pages)
+    if parity in ("odd", "even"):
+        parts = html.split("<div class='page'>")[1:]
+        if parity == "odd":
+            keep = [p for i, p in enumerate(parts, 1) if i % 2 == 1]
+        else:
+            keep = [p for i, p in enumerate(parts, 1) if i % 2 == 0]
+            keep = list(reversed(keep))
+        html = html.split("<div class='page'>")[0] + "".join("<div class='page'>" + p for p in keep) + "</body></html>"
+    tmp = os.path.join(HERE, "_mini_%d.pdf" % int(time.time() * 1000))
+    wb.html_to_pdf(html, tmp)
+    with open(tmp, "rb") as f:
+        data = f.read()
+    try:
+        os.remove(tmp)
+    except BaseException:
+        pass
+    return data
 
 
 def _test_pdf(q):
     parity = (q.get("duplex") or [""])[0] or None
     try:
-        n_pages = int((q.get("pages") or ["2"])[0])
+        n_pages = int((q.get("pages") or ["6"])[0])
     except BaseException:
-        n_pages = 2
+        n_pages = 6
     n_pages = max(2, min(24, n_pages))
 
-    if n_pages > 2:
-        head = TEST_SHEET.split("<body>")[0] + "<body>"
-        body = "".join(_sheet_page(i, n_pages) for i in range(1, n_pages + 1))
-        html = head + body + "</body></html>"
-        if parity == "odd":
-            keep = [p for i, p in enumerate(body.split("<div class='page'>")[1:], 1) if i % 2 == 1]
-            html = head + "".join("<div class='page'>" + p for p in keep) + "</body></html>"
-        elif parity == "even":
-            keep = [p for i, p in enumerate(body.split("<div class='page'>")[1:], 1) if i % 2 == 0]
-            keep = list(reversed(keep))
-            html = head + "".join("<div class='page'>" + p for p in keep) + "</body></html>"
-        tmp = os.path.join(HERE, "_test_%d.pdf" % int(time.time() * 1000))
-        wb.html_to_pdf(html, tmp)
-        with open(tmp, "rb") as f:
-            data = f.read()
-        try:
-            os.remove(tmp)
-        except BaseException:
-            pass
-        return data
+    html = _test_card_html(n_pages)
+    if parity == "odd":
+        parts = html.split("<div class='page'>")[1:]
+        keep = [p for i, p in enumerate(parts, 1) if i % 2 == 1]
+        html = html.split("<div class='page'>")[0] + "".join("<div class='page'>" + p for p in keep) + "</body></html>"
+    elif parity == "even":
+        parts = html.split("<div class='page'>")[1:]
+        keep = [p for i, p in enumerate(parts, 1) if i % 2 == 0]
+        keep = list(reversed(keep))
+        html = html.split("<div class='page'>")[0] + "".join("<div class='page'>" + p for p in keep) + "</body></html>"
 
-    html = TEST_SHEET
-    if parity:
-        # 只保留指定奇偶的页
-        parts = html.split('<div class="page"')
-        head = parts[0]
-        pages = ['<div class="page"' + p for p in parts[1:]]
-        if parity == "odd":
-            sel = [pages[0]]
-        elif parity == "even":
-            sel = [pages[1]] if len(pages) > 1 else pages
-        else:
-            sel = pages
-        html = head + "".join(sel) + "</body></html>"
     tmp = os.path.join(HERE, "_test_%d.pdf" % int(time.time() * 1000))
     wb.html_to_pdf(html, tmp)
     with open(tmp, "rb") as f:
@@ -430,7 +552,6 @@ def _test_pdf(q):
         pass
     return data
 
-# ---------- 导出 ----------
 def _opts(q):
     def g(k, d=""):
         v = q.get(k, [d])
@@ -1145,6 +1266,11 @@ class H(BaseHTTPRequestHandler):
                 fname = urllib.parse.quote("错题卡.pdf")
                 self._send(data, "application/pdf", 200,
                            {"Content-Disposition": "attachment; filename*=UTF-8''%s" % fname})
+            elif p == "/export/mini.pdf":
+                data = _mini_pdf(q)
+                self._send(data, "application/pdf", 200,
+                           {"Content-Disposition": "attachment; filename*=UTF-8''%s"
+                            % urllib.parse.quote("双面测试-极简.pdf")})
             elif p == "/export/test.pdf":
                 data = _test_pdf(q)
                 self._send(data, "application/pdf", 200,
