@@ -692,6 +692,32 @@ def _set_printing(v):
     _PRINTING["since"] = time.time()
 
 
+
+def _rows_by_parity(q2, rows):
+    """按 build_html 的分组/分页逻辑，算每题落在奇数页还是偶数页。"""
+    try:
+        mode = (q2.get("mode") or ["answer"])[0]
+        per_page = int((q2.get("per_page") or ["0"])[0] or 0)
+        bind = float((q2.get("bind") or ["20"])[0] or 20)
+    except BaseException:
+        return rows, []
+    lay = wb.Layout(bind_mm=bind, mode=mode, per_page=per_page)
+    groups, seen = [], {}
+    for e in rows:
+        subj = (e.get("subject") or "未分类").strip() or "未分类"
+        if subj not in seen:
+            seen[subj] = []
+            groups.append((subj, seen[subj]))
+        seen[subj].append(e)
+    all_pages = []
+    for subj, grp in groups:
+        for blocks in lay.pack(grp):
+            all_pages.append([b["e"] for b in blocks])
+    odd, even = [], []
+    for i, pg in enumerate(all_pages):
+        (odd if i % 2 == 0 else even).extend(pg)
+    return odd, even
+
 # ---------- 直接打印 ----------
 def _find_edge():
     for p in (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -752,6 +778,8 @@ def _html_to_pngs(html, tag="p"):
 
 
 def _print_pngs(pngs, printer):
+    if printer == "__test__":          # 自检用：不真的打纸
+        return len(pngs)
     import subprocess
     ps = os.path.join(HERE, "_print_pngs.ps1")
     if not os.path.exists(ps):
@@ -1750,6 +1778,13 @@ class H(BaseHTTPRequestHandler):
                                     self._json({"ok": False, "error": "页面渲染失败"}, 500)
                                     return
                                 n = _print_pngs(pngs, printer)
+                                if q2["mark_printed"][0] == "1":
+                                    try:
+                                        _o, _e = _rows_by_parity(q2, _errs())
+                                        if _e:
+                                            _mark_printed(_e)
+                                    except BaseException:
+                                        pass
                                 st.pop(key, None)
                                 _save_pstate(st)
                                 try:
@@ -1793,10 +1828,12 @@ class H(BaseHTTPRequestHandler):
                                     self._json({"ok": False, "error": "页面渲染失败"}, 500)
                                     return
                                 n = _print_pngs(pngs, printer)
+                                if q2["mark_printed"][0] == "1":
+                                    _odd_rows, _even_rows = _rows_by_parity(q2, rows)
+                                    if _odd_rows:
+                                        _mark_printed(_odd_rows)
                                 self._json({"ok": True, "pages": n, "printer": printer,
                                             "note": "奇数页", "pending_even": len(ev)})
-                                if q2["mark_printed"][0] == "1":
-                                    _mark_printed(rows)
                                 return
 
                             # 单面
