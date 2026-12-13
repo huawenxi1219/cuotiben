@@ -190,13 +190,15 @@ class Layout:
 
     def block_h(self, e, width_mm=None):
         """最终高度：用户拖过就用拖的，否则按内容 + 内边距。"""
+        need = self.content_h(e, width_mm) + self.card_pad * 2 + 1.0
         try:
             v = float(e.get("block_h") or 0)
             if v >= 15:
-                return min(v, self.avail_h)
+                # 拖的高度不能小于内容所需，否则会被裁掉
+                return min(max(v, need), self.avail_h)
         except BaseException:
             pass
-        return self.content_h(e, width_mm) + self.card_pad * 2 + 1.0
+        return need
 
     # ---------- 拼图式排版 ----------
     def pack(self, errors):
