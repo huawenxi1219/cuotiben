@@ -225,56 +225,104 @@ class Layout:
         return chosen
 
     def _stretch(self, pages):
-        """同页卡片等高并撑满整页；末页不满、或有人手动调过高度时保持原样。"""
-        H = self.avail_h
-        G = self.card_gap
+        """撑满页面：瀑布按列、行式按行；末页不满或手动调过则保持。"""
+        H, G = self.avail_h, self.card_gap
         total_pages = len(pages)
         for pidx, pg in enumerate(pages):
             if not pg:
                 continue
-            # 有人手动调过高度 → 不均分（尊重手动）
             if any(b["e"].get("block_h") or b["e"].get("card_h") for b in pg):
                 continue
-            ys = sorted(set(round(b["y"], 1) for b in pg))
-            groups = []
-            for ry in ys:
-                groups.append([b for b in pg if round(b["y"], 1) == ry])
-            n = len(groups)
-            if n == 0:
+            if self.per_page and pidx == total_pages - 1 and len(pg) < self.per_page:
                 continue
-            # 末页没排满 per_page → 不硬撑满整页
-            if self.per_page and pidx == total_pages - 1 and n < self.per_page:
+            # 按 x 判断是否瀑布（只有两列 x 值）
+            xs = sorted(set(round(b["x"], 1) for b in pg))
+            two_col = len(xs) <= 2 and all(
+                abs(b["w"] - (self.content_w - self.card_gap) / 2.0) <= 1.5 for b in pg)
+            if two_col:
+                for xv in xs:
+                    blocks = sorted([b for b in pg if round(b["x"], 1) == xv], key=lambda b: b["y"])
+                    used = blocks[-1]["y"] + blocks[-1]["h"]
+                    free = H - used
+                    if free <= 1.0:
+                        continue
+                    add = free / len(blocks)
+                    y = blocks[0]["y"]
+                    for b in blocks:
+                        b["h"] += add
+                        b["y"] = y
+                        y += b["h"] + G
+            else:
+                ys = sorted(set(round(b["y"], 1) for b in pg))
+                groups = [[b for b in pg if round(b["y"], 1) == ry] for ry in ys]
+                heights = [max(b["h"] for b in grp) for grp in groups]
+                used = sum(heights) + G * (len(groups) - 1)
+                free = H - used
+                if free > 1.0:
+                    add = free / len(groups)
+                    heights = [hh + add for hh in heights]
                 y = 0.0
-                for grp in groups:
-                    hh = max(b["h"] for b in grp)
+                for grp, hh in zip(groups, heights):
                     for b in grp:
                         b["y"] = y
                         b["h"] = hh
                     y += hh + G
-                continue
-            target = (H - G * (n - 1)) / n
-            heights = [max(target, max(b["h"] for b in grp)) for grp in groups]
-            total = sum(heights) + G * (n - 1)
-            if total > H + 0.01:
-                k = (H - G * (n - 1)) / max(0.001, sum(heights))
-                heights = [hh * k for hh in heights]
-            y = 0.0
-            for grp, hh in zip(groups, heights):
-                for b in grp:
-                    b["y"] = y
-                    b["h"] = hh
-                y += hh + G
 
     def _pack_once(self, errors):
-        """把题目按宽/窄块流式摆进页面，返回 [ [ {e,x,y,w,h} ] , ... ]"""
-        pages = []
-        page = []
+        """半宽卡片 → 双列瀑布流；其它（全宽/三分/混排）→ 行式流。"""
+        W, g = self.content_w, self.card_gap
+        half_w = (W - g) / 2.0
+        widths = [self.block_w(e) for e in errors]
+        all_half = bool(widths) and all(abs(w - half_w) <= 1.5 for w in widths)
+        if all_half:
+            return self._pack_columns(errors)
+        return self._pack_rows(errors)
+
+    def _pack_columns(self, errors):
+        pages, page = [], []
+        W, H, g = self.content_w, self.avail_h, self.card_gap
+        col = [0.0, 0.0]
+        cnt = 0
+
+        def new_page():
+            nonlocal page, col, cnt
+            if page:
+                pages.append(page)
+            page = []
+            col = [0.0, 0.0]
+            cnt = 0
+
+        for e in errors:
+            bw = self.block_w(e)
+            bh = self.block_h(e, bw)
+            if self.per_page and cnt >= self.per_page:
+                new_page()
+            ci = 0 if col[0] <= col[1] + 0.01 else 1
+            y = col[ci]
+            if y + bh > H + 0.01:
+                ci2 = 1 - ci
+                if col[ci2] + bh <= H + 0.01:
+                    ci = ci2
+                    y = col[ci]
+                else:
+                    new_page()
+                    ci = 0
+                    y = 0.0
+            x = 0.0 if ci == 0 else bw + g
+            page.append({"e": e, "x": x, "y": y, "w": bw, "h": bh})
+            col[ci] = y + bh + g
+            cnt += 1
+        if page:
+            pages.append(page)
+        return pages or [[]]
+
+    def _pack_rows(self, errors):
+        """行式流：按宽度并排，放不下换行/换页。"""
+        pages, page = [], []
         x = 0.0
         y = 0.0
         row_h = 0.0
-        W = self.content_w
-        H = self.avail_h
-        g = self.card_gap
+        W, H, g = self.content_w, self.avail_h, self.card_gap
         cnt = 0
 
         def new_page():
@@ -290,15 +338,12 @@ class Layout:
         for e in errors:
             bw = self.block_w(e)
             bh = self.block_h(e, bw)
-            # 每页题数限制
             if self.per_page and cnt >= self.per_page:
                 new_page()
-            # 放不下这一行 → 换行
             if x > 0 and x + bw > W + 0.01:
                 x = 0.0
                 y += row_h + g
                 row_h = 0.0
-            # 当前页放不下 → 换页
             if y + bh > H + 0.01:
                 new_page()
             page.append({"e": e, "x": x, "y": y, "w": bw, "h": bh})
@@ -588,47 +633,39 @@ SCRIPT = """
           var availM = parseFloat(pgEl.dataset.avail);
           var gapM = parseFloat(pgEl.dataset.gap || '2.5');
           var all = Array.prototype.slice.call(pgEl.querySelectorAll('.card'));
-          // 按 offsetTop 分行
-          var rows = [];
-          all.forEach(function(c){
-            var tp = Math.round(c.offsetTop);
-            var row = rows.filter(function(r){ return Math.abs(r.top - tp) < 2; })[0];
-            if (!row) { row = { top: tp, cards: [] }; rows.push(row); }
-            row.cards.push(c);
-          });
-          rows.sort(function(a,b){ return a.top - b.top; });
-          var myRow = rows.filter(function(r){ return r.cards.indexOf(card) >= 0; })[0];
-          var baseTopM = rows[0].top * SCALE;
-          rows.forEach(function(r){
-            r.min = Math.max.apply(null, r.cards.map(function(c){ return parseFloat(c.getAttribute('data-min') || '15'); }));
-            r.cur = Math.max.apply(null, r.cards.map(function(c){ return c.offsetHeight * SCALE; }));
-          });
-          var gapsM = Math.max(0, rows.length - 1) * gapM;
-          // 上限：其它行保底后剩给这一行的
-          var otherMin = rows.filter(function(r){ return r !== myRow; })
-                             .reduce(function(a,r){ return a + r.min; }, 0);
-          var maxH = availM - gapsM - otherMin;
+          // 只取同一列（left 相同）的卡片，按 top 排序
+          var myL = Math.round(card.offsetLeft);
+          var col = all.filter(function(c){ return Math.abs(Math.round(c.offsetLeft) - myL) < 2; })
+                       .sort(function(a,b){ return a.offsetTop - b.offsetTop; });
+          var idx = col.indexOf(card);
+          var above = col.slice(0, idx), below = col.slice(idx + 1);
+          var minOf = function(c){ return parseFloat(c.getAttribute('data-min') || '15'); };
+          var aboveSum = above.reduce(function(a,c){ return a + c.offsetHeight * SCALE; }, 0);
+          var belowMin = below.reduce(function(a,c){ return a + minOf(c); }, 0);
+          var gapsCol = Math.max(0, col.length - 1) * gapM;
+          var maxH = availM - gapsCol - aboveSum - belowMin;
           if (nh > maxH) { nh = Math.max(15, Math.floor(maxH / 2.5) * 2.5); window.__capped = true; }
           else { window.__capped = false; }
-          myRow.h = nh;
-          // 其它行按比例缩放到剩余空间（不低于各自内容最小高度）
-          var freeM = availM - gapsM - nh;
-          var othersCur = rows.filter(function(r){ return r !== myRow; })
-                              .reduce(function(a,r){ return a + r.cur; }, 0);
-          rows.forEach(function(r){
-            if (r === myRow) return;
-            var h2 = othersCur > 1 ? r.cur * freeM / othersCur : freeM / Math.max(1, rows.length - 1);
-            r.h = Math.max(r.min, Math.round(h2 / 0.5) * 0.5);
+          // 下面同列卡片按比例缩放，填满本列剩余
+          var free = availM - gapsCol - aboveSum - nh;
+          var belowCur = below.reduce(function(a,c){ return a + c.offsetHeight * SCALE; }, 0);
+          below.forEach(function(c){
+            var mn = minOf(c);
+            var cur = c.offsetHeight * SCALE;
+            var h2 = belowCur > 1 ? cur * free / belowCur : free / Math.max(1, below.length);
+            h2 = Math.max(mn, Math.round(h2 / 0.5) * 0.5);
+            c.dataset.flexh = h2.toFixed(1);
           });
-          // 重排 top + 应用高度（实时，不重载页面）
-          var y = baseTopM;
-          rows.forEach(function(r){
-            r.cards.forEach(function(c){
-              c.style.top = y.toFixed(1) + 'mm';
-              c.style.height = r.h.toFixed(1) + 'mm';
-              c.dataset.flexh = r.h.toFixed(1);
-            });
-            y += r.h + gapM;
+          // 重排本列 top + 高度
+          var y = parseFloat(col[0].style.top) || 18;
+          col.forEach(function(c, i){
+            var hh;
+            if (i < idx) hh = c.offsetHeight * SCALE;
+            else if (i === idx) hh = nh;
+            else hh = parseFloat(c.dataset.flexh || '15');
+            c.style.top = y.toFixed(1) + 'mm';
+            c.style.height = hh.toFixed(1) + 'mm';
+            y += hh + gapM;
           });
         }
         var bottom = r0.top + nh / SCALE;
