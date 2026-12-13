@@ -439,8 +439,12 @@ tr.row:hover td{background:var(--panel2)}
             <button class="btn" style="flex:1" onclick="exportDuplex('odd')">奇数页 PDF</button>
             <button class="btn" style="flex:1" onclick="exportDuplex('even')">偶数页 PDF</button>
           </div>
-          <button class="btn ghost" style="width:100%;margin-top:8px;font-size:12px"
-                  onclick="window.location='/export/test.pdf'">🧪 先打一张「翻转测试页」</button>
+          <div class="toolbar" style="margin:8px 0 0;gap:6px">
+            <button class="btn ghost" style="flex:1;font-size:12px"
+                    onclick="window.location='/export/test.pdf'">🧪 1张测试</button>
+            <button class="btn ghost" style="flex:1;font-size:12px"
+                    onclick="window.location='/export/test.pdf?pages=6'">🧪 6页试打(3张)</button>
+          </div>
           <div class="dup-tip">
             翻面方向不确定？先打测试页：正面印完翻面再印背面，字是正的、四角标记对齐就对了。
           </div>

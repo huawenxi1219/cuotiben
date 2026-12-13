@@ -346,8 +346,67 @@ body{margin:0;font-family:"Microsoft YaHei",sans-serif;color:#000}
 </body></html>"""
 
 
+def _sheet_page(n, total):
+    """生成测试样例的第 n 页（黑白、数字+形状、四角标记）。"""
+    side = "正" if n % 2 == 1 else "反"
+    stack = "小号在上" if n % 2 == 1 else "大号在上"
+    return (
+        "<div class='page'>"
+        "<div class='dm dm-tl'>此面 <b>%s</b> · 第 %d 页 / 共 %d 页</div>"
+        "<div class='dm dm-tc'>叠放：<b>%s</b></div>"
+        "<div class='dm dm-bl'>长边翻面</div>"
+        "<div class='dm dm-br db'>↓ 头朝下<br>这一边先送</div>"
+        "<div class='mk mk-tl'>1<span class=\"shp\">■</span></div>"
+        "<div class='mk mk-tr'>2<span class=\"shp\">●</span></div>"
+        "<div class='mk mk-bl'>3<span class=\"shp\">▲</span></div>"
+        "<div class='mk mk-br'>4<span class=\"shp\">◆</span></div>"
+        "<div class='big'>第 %d 页</div>"
+        "<div class='sub'>%s</div>"
+        "<div class='box'>"
+        "这是第 <b>%d</b> 页（%s）。<br>"
+        "翻面打完后，检查：<b>这一页的背面应该是第 %d 页</b>。<br>"
+        "四角 1■ 2● 3▲ 4◆ 的位置对不对得上。"
+        "</div>"
+        "<div class='bar'></div>"
+        "<div class='cb cb-tl'></div><div class='cb cb-tr'></div>"
+        "<div class='cb cb-bl'></div><div class='cb cb-br'></div>"
+        "</div>"
+        % (side, n, total, stack, n,
+           ("正面（第一批打印）" if n % 2 == 1 else "背面（第二批打印）"),
+           n, ("正面" if n % 2 == 1 else "背面"),
+           n + 1 if n % 2 == 1 else n - 1)
+    )
+
+
 def _test_pdf(q):
     parity = (q.get("duplex") or [""])[0] or None
+    try:
+        n_pages = int((q.get("pages") or ["2"])[0])
+    except BaseException:
+        n_pages = 2
+    n_pages = max(2, min(24, n_pages))
+
+    if n_pages > 2:
+        head = TEST_SHEET.split("<body>")[0] + "<body>"
+        body = "".join(_sheet_page(i, n_pages) for i in range(1, n_pages + 1))
+        html = head + body + "</body></html>"
+        if parity == "odd":
+            keep = [p for i, p in enumerate(body.split("<div class='page'>")[1:], 1) if i % 2 == 1]
+            html = head + "".join("<div class='page'>" + p for p in keep) + "</body></html>"
+        elif parity == "even":
+            keep = [p for i, p in enumerate(body.split("<div class='page'>")[1:], 1) if i % 2 == 0]
+            keep = list(reversed(keep))
+            html = head + "".join("<div class='page'>" + p for p in keep) + "</body></html>"
+        tmp = os.path.join(HERE, "_test_%d.pdf" % int(time.time() * 1000))
+        wb.html_to_pdf(html, tmp)
+        with open(tmp, "rb") as f:
+            data = f.read()
+        try:
+            os.remove(tmp)
+        except BaseException:
+            pass
+        return data
+
     html = TEST_SHEET
     if parity:
         # 只保留指定奇偶的页
