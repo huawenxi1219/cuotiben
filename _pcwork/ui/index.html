@@ -144,6 +144,12 @@ tr.row:hover td{background:var(--panel2)}
 .duplex-box h3{font-size:13px;color:var(--accent)}
 .dup-steps{font-size:12px;color:var(--muted);line-height:1.7}
 .dup-tip{font-size:11px;color:#5b6478;margin-top:8px;line-height:1.6}
+/* 打印统计 */
+.print-summary{margin-bottom:10px;padding:8px 10px;border-radius:9px;background:rgba(122,162,247,.10);
+  border:1px solid rgba(122,162,247,.35);font-size:12px;line-height:1.7;color:#DCE6FF}
+.print-summary b{color:#fff}
+.print-summary .un{color:#FFB74D}
+.print-summary .pr{color:#9AA3B8}
 /* 打印遮罩 */
 .print-mask{position:fixed;inset:0;background:rgba(6,8,14,.72);backdrop-filter:blur(2px);
   z-index:99;display:grid;place-items:center}
@@ -401,6 +407,7 @@ tr.row:hover td{background:var(--panel2)}
     <div class="print-grid">
       <div class="panel">
         <h3>输出设置</h3>
+        <div id="printSummary" class="print-summary"></div>
         <div class="field">
           <label>版本</label>
           <select id="p_mode" onchange="refreshPreview()">
@@ -848,6 +855,23 @@ function previewQuery() {
 }
 
 function refreshPreview() {
+  try {
+    const subj = $('p_subject').value || '';
+    const eff = (subj === '全部') ? '' : subj;
+    const errs = (STATE.errors || []).filter(e => !eff || e.subject === eff);
+    const pr = errs.filter(e => e.printed).length;
+    const un = errs.length - pr;
+    const onlyUn = $('p_unprinted').checked;
+    const will = onlyUn ? un : errs.length;
+    const box = document.getElementById('printSummary');
+    if (box) {
+      box.innerHTML =
+        `共 <b>${errs.length}</b> 题 · <span class="un">未打印 ${un}</span> · <span class="pr">已打印 ${pr}</span>` +
+        `<br>本次会导出 <b>${will}</b> 题` +
+        (onlyUn ? '（只导未打印）' : '（含已打印）') +
+        (will === 0 ? '<br><span class="un">⚠ 没有可打印的题：可能全部已打印，或该学科没题</span>' : '');
+    }
+  } catch (e) {}
   try {
     const per = Number(p_per.value) || 0;
     const tip = document.getElementById('perTip');

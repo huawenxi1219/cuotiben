@@ -388,6 +388,7 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
 .head b { font-size:13pt; color:#000; }
 .card { position:absolute; border:0.35mm solid #999; border-radius:2.5mm;
         padding:%(pad)smm; overflow:hidden; background:#fff; }
+.card.has-printed { background:#f2f3f5; }
 .body.cols2 { column-count:2; column-gap:5mm; }
 .card .no { color:#a33; font-weight:bold; font-size:calc(11pt * var(--fs,1)); }
 .card .qimg { max-width: 100%%; max-height: 88mm; display: block; margin: 1.5mm 0; border-radius: 1mm; }
@@ -421,6 +422,8 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
         background:linear-gradient(180deg,rgba(122,162,247,0),rgba(122,162,247,.45)); }
 .gripR { position:absolute; top:0; bottom:0; right:0; width:5mm; cursor:ew-resize; z-index:8;
         background:linear-gradient(90deg,rgba(122,162,247,0),rgba(122,162,247,.45)); }
+.ptag { position:absolute; left:2mm; top:1.2mm; z-index:9; font-size:7.5pt; font-weight:700;
+        color:#fff; background:#8a8f99; border-radius:1mm; padding:0.4mm 1.6mm; }
 .gline { position:absolute; z-index:50; pointer-events:none; }
 .gline-h { height:0; border-top:0.5mm dashed #1781FF; }
 .gline-v { width:0; border-left:0.5mm dashed #1781FF; }
@@ -480,13 +483,16 @@ def _block_html(e, mode, lay, left, top, wmm, hmm, interactive):
     if interactive:
         extra = ("<div class='grip gripB' title='拖动调高'></div>"
                  "<div class='grip gripR' title='拖动调宽'></div>")
+        if e.get("printed"):
+            extra += "<div class='ptag'>已打印</div>"
     try:
         _minh = lay.content_h(e, wmm) + lay.card_pad * 2 + 1.0
     except BaseException:
         _minh = 15.0
-    return ("<div class='card' data-eid='%s' data-min='%.1f' style='left:%.1fmm;top:%.1fmm;width:%.1fmm;height:%.1fmm'>"
+    _cls = "card has-printed" if (interactive and e.get("printed")) else "card"
+    return ("<div class='%s' data-eid='%s' data-min='%.1f' style='left:%.1fmm;top:%.1fmm;width:%.1fmm;height:%.1fmm'>"
             "<div class='%s'>%s</div>%s</div>"
-            % (esc(str(e.get("_eid") or "")), _minh, left, top, wmm, hmm,
+            % (_cls, esc(str(e.get("_eid") or "")), _minh, left, top, wmm, hmm,
                inner_cls, "".join(parts), extra))
 
 
