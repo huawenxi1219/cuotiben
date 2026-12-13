@@ -643,6 +643,106 @@ def _mark_printed(rows):
     _save_errs(allrows)
 
 
+
+# ---------- 直接打印 ----------
+def _find_edge():
+    for p in (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+              r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"):
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def _doc_html(q):
+    """和 PDF 导出完全同一套排版，返回 HTML。"""
+    rows, mode, per_page, bind, subject = _opts(q)
+    _attach_img_urls(rows)
+    lay = wb.Layout(bind_mm=bind, mode=mode, per_page=per_page)
+    name = {"remind": "提醒卡", "answer": "答案版", "question": "题目版"}.get(mode, "提醒卡")
+    parity = (q.get("duplex") or [""])[0] or None
+    even_rev = (q.get("even_reverse") or ["1"])[0] == "1"
+    html = wb.build_html(rows, "错题卡", mode, per_page, lay, "%s · %s" % (subject, name),
+                         False, parity, even_rev)
+    return html, rows
+
+
+def _html_to_pngs(html, tag="p"):
+    """把 HTML 的每一页截成 A4 图片，返回 (png列表, 临时目录)。"""
+    import subprocess
+    edge = _find_edge()
+    if not edge:
+        raise RuntimeError("找不到 Edge 浏览器")
+    ts = int(time.time() * 1000)
+    tmpd = os.path.join(HERE, "_p%dk_%d" % (time.time_ns() % 10000, ts % 100000))
+    os.makedirs(tmpd, exist_ok=True)
+    head, *parts = html.split("<div class='page'>")
+    pngs = []
+    for i, part in enumerate(parts, 1):
+        doc = head + "<div class='page'>" + part
+        if not doc.rstrip().endswith("</html>"):
+            doc += "</body></html>"
+        fp = os.path.join(tmpd, "p%02d.html" % i)
+        png = os.path.join(tmpd, "p%02d.png" % i)
+        with open(fp, "w", encoding="utf-8") as f:
+            f.write(doc)
+        try:
+            subprocess.run(
+                [edge, "--headless=new", "--disable-gpu", "--hide-scrollbars",
+                 "--user-data-dir=" + os.path.join(tmpd, "ud%d" % i),
+                 "--force-device-scale-factor=3",
+                 "--window-size=794,1123",
+                 "--virtual-time-budget=5000",
+                 "--screenshot=" + png,
+                 "file:///" + fp.replace("\\", "/")],
+                timeout=90, creationflags=0x08000000,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except BaseException:
+            pass
+        if os.path.exists(png):
+            pngs.append(png)
+    return pngs, tmpd
+
+
+def _print_pngs(pngs, printer):
+    import subprocess
+    ps = os.path.join(HERE, "_print_pngs.ps1")
+    if not os.path.exists(ps):
+        raise RuntimeError("缺少 _print_pngs.ps1")
+    cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", ps,
+           "-Printer", printer, "-Files"] + list(pngs)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=300,
+                       creationflags=0x08000000)
+    out = (r.stdout or "").strip()
+    if not out.startswith("OK"):
+        raise RuntimeError((out + " " + (r.stderr or ""))[:300] or "打印失败")
+    try:
+        return int(out.split()[1])
+    except BaseException:
+        return len(pngs)
+
+
+def _list_printers():
+    import subprocess
+    ps = ("Get-CimInstance Win32_Printer | Where-Object { -not $_.WorkOffline } | "
+          "ForEach-Object { $_.Name + '|' + [int]$_.Default + '|' + [int]$_.PrinterStatus }")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                           capture_output=True, text=True, timeout=30,
+                           creationflags=0x08000000)
+        out = []
+        for line in (r.stdout or "").splitlines():
+            line = line.strip()
+            if not line or "|" not in line:
+                continue
+            parts = line.rsplit("|", 2)
+            if len(parts) != 3:
+                continue
+            out.append({"name": parts[0], "default": parts[1] == "1",
+                        "status": int(parts[2] or 0)})
+        return out
+    except BaseException:
+        return []
+
 def _pdf(q):
     rows, mode, per_page, bind, subject = _opts(q)
     _attach_img_urls(rows)
@@ -1255,6 +1355,8 @@ class H(BaseHTTPRequestHandler):
                         self._send(f.read(), "text/html; charset=utf-8", 200, {"Cache-Control": "no-store, must-revalidate"})
                 else:
                     self._send("<h1>缺少 ui/index.html</h1>", "text/html; charset=utf-8", 500)
+            elif p == "/api/printers":
+                self._json({"ok": True, "printers": _list_printers()})
             elif p == "/api/state":
                 self._json(_payload())
             elif p == "/api/autostart":
@@ -1471,6 +1573,41 @@ class H(BaseHTTPRequestHandler):
                         self._json({"ok": True})
                     except BaseException as ex:
                         self._json({"ok": False, "error": str(ex)}, 500)
+                elif p == "/api/print":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    q2 = {
+                        "mode": [str(obj.get("mode") or "remind")],
+                        "per_page": [str(obj.get("per_page") or 0)],
+                        "bind": [str(obj.get("bind") or 20)],
+                        "subject": [str(obj.get("subject") or "")],
+                        "unprinted": ["1" if obj.get("unprinted") else "0"],
+                        "mark_printed": ["1" if obj.get("mark_printed") else "0"],
+                        "duplex": [str(obj.get("duplex") or "")],
+                        "even_reverse": ["1" if obj.get("even_reverse", True) else "0"],
+                    }
+                    try:
+                        html, rows = _doc_html(q2)
+                        if "<div class='page'>" not in html:
+                            self._json({"ok": False, "error": "没有可打印的错题"}, 400)
+                            return
+                        pngs, tmpd = _html_to_pngs(html)
+                        if not pngs:
+                            self._json({"ok": False, "error": "页面渲染失败"}, 500)
+                            return
+                        printer = str(obj.get("printer") or "").strip()
+                        if not printer:
+                            for pr in _list_printers():
+                                if pr["default"]:
+                                    printer = pr["name"]
+                                    break
+                        if not printer:
+                            printer = "Xiaomi Inkjet 192.168.1.9"
+                        n = _print_pngs(pngs, printer)
+                        if q2["mark_printed"][0] == "1":
+                            _mark_printed(rows)
+                        self._json({"ok": True, "pages": n, "printer": printer})
+                    except BaseException as ex:
+                        self._json({"ok": False, "error": str(ex)[:300]}, 500)
                 elif p == "/api/attach":
                     obj = json.loads(body.decode("utf-8") or "{}")
                     eid = obj.get("id")

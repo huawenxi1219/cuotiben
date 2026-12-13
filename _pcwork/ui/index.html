@@ -419,6 +419,15 @@ tr.row:hover td{background:var(--panel2)}
           <label for="p_mark" style="margin:0">导出后自动标记为已打印</label>
         </div>
         <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+        <div class="field"><label>打印机</label>
+          <select id="p_printer" style="width:100%"><option value="">（默认打印机）</option></select>
+        </div>
+        <button class="btn primary" style="width:100%;margin-bottom:8px" onclick="doPrint('')">
+          🖨 一键打印（单面）</button>
+        <div class="toolbar" style="margin:0 0 10px;gap:6px">
+          <button class="btn" style="flex:1" onclick="doPrint('odd')">🖨 双面·奇数页</button>
+          <button class="btn" style="flex:1" onclick="doPrint('even')">🖨 双面·偶数页</button>
+        </div>
         <button class="btn primary" style="width:100%;margin-bottom:10px" onclick="exportFile('pdf')">
           📄 导出 PDF（单面）</button>
         <button class="btn green" style="width:100%;margin-bottom:14px" onclick="exportFile('docx')">
@@ -821,6 +830,44 @@ function refreshPreview() {
   f.src = '/preview?' + previewQuery();
 }
 
+async function loadPrinters() {
+  try {
+    const j = await (await fetch('/api/printers')).json();
+    const sel = $('p_printer');
+    if (!sel) return;
+    sel.innerHTML = (j.printers || []).map(p =>
+      `<option value="${p.name}">${p.name}${p.default ? ' ★' : ''}</option>`).join('');
+  } catch (e) {}
+}
+
+async function doPrint(duplex) {
+  const prefs = getPrefs ? getPrefs() : {};
+  const body = {
+    mode: $('p_mode').value,
+    per_page: Number($('p_per').value) || 0,
+    bind: Number($('p_bind').value) || 20,
+    subject: $('p_subject').value || '',
+    unprinted: $('p_unprinted').checked,
+    mark_printed: $('p_mark').checked,
+    duplex: duplex || '',
+    even_reverse: $('p_evenrev') ? $('p_evenrev').checked : true,
+    printer: $('p_printer') ? $('p_printer').value : ''
+  };
+  if (duplex === 'even' && !confirm('请确认纸已经翻好：有字那面朝下、黑线那一边朝里。\n\n继续打印偶数页？')) return;
+  toast(duplex ? '正在准备打印…' : '正在准备打印…');
+  try {
+    const r = await fetch('/api/print', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (j.ok) {
+      toast(`已发送到打印机：${j.pages} 页`);
+    } else {
+      alert('打印失败：' + (j.error || '未知错误'));
+    }
+  } catch (e) {
+    alert('打印失败：' + e.message);
+  }
+}
+
 function exportDuplex(which) {
   const q = previewQuery().replace('interactive=1', 'interactive=0')
     + '&duplex=' + which
@@ -1129,6 +1176,7 @@ loadState().then(() => {
 });
 loadNotes();
 loadTray();
+loadPrinters();
 setInterval(() => { if (document.querySelector('.nav-item.active').dataset.view === 'errors') { loadState(); loadTray(); } }, 15000);
 </script>
 </body>
