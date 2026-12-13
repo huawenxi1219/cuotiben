@@ -171,8 +171,21 @@ class Layout:
                 if v and str(v).strip():
                     # 小标题一行 + 间距 + 正文行数
                     h += 1.6 + self.meta_lh + self._lines_for(str(v), self.meta_px, tw) * self.meta_lh
+        fh = e.get("field_h") or {}
+        if isinstance(fh, dict):
+            for key in ("misstake", "mistake", "idea", "answer"):
+                try:
+                    v = float(fh.get(key) or 0)
+                    if v > 0:
+                        h += max(0.0, v - self.meta_lh * 1.5)
+                except BaseException:
+                    pass
         if self.mode == "question":
-            h += 55.0
+            try:
+                bh = float((fh or {}).get("blank") or 0) if isinstance(fh, dict) else 0
+            except BaseException:
+                bh = 0
+            h += bh if bh > 0 else 55.0
         return h + 2.0
 
     def block_h(self, e, width_mm=None):
@@ -296,6 +309,17 @@ def _block_html(e, mode, lay, left, top, wmm, hmm, interactive):
     parts.append("<div class='q'>%s</div>" % _fmt_multiline(title_of(e)))
     for u in (e.get("_img_urls") or [])[:2]:
         parts.append("<img class='qimg' src='%s'>" % u)
+    fh = e.get("field_h") or {}
+    if not isinstance(fh, dict):
+        fh = {}
+
+    def _h(key, default=0.0):
+        try:
+            v = float(fh.get(key) or 0)
+            return v if v > 0 else default
+        except BaseException:
+            return default
+
     if mode in ("remind", "answer"):
         for key, lab in (("mistake", "错因"), ("idea", "我的理解"), ("answer", "答案")):
             if mode == "remind" and key == "answer":
@@ -304,10 +328,14 @@ def _block_html(e, mode, lay, left, top, wmm, hmm, interactive):
                 continue
             v = e.get(key)
             if v and str(v).strip():
-                parts.append("<div class='sec'>【%s】</div><div class='val'>%s</div>"
-                             % (lab, _fmt_multiline(v)))
+                hh = _h(key)
+                st = (" style='min-height:%.1fmm'" % hh) if hh else ""
+                parts.append("<div class='sec'>【%s】</div><div class='val'%s>%s</div>"
+                             % (lab, st, _fmt_multiline(v)))
     if mode == "question":
-        parts.append("<div class='blank'></div>")
+        bh = _h("blank", 0.0)
+        st = (" style='height:%.1fmm;min-height:%.1fmm'" % (max(bh, 15), max(bh, 15))) if bh else ""
+        parts.append("<div class='blank'%s></div>" % st)
     cols = e.get("cols")
     inner_cls = "body"
     style = ""

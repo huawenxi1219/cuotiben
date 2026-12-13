@@ -108,6 +108,23 @@ tr.row:hover td{background:var(--panel2)}
 .preview-bar{height:40px;background:#1B1E2B;display:flex;align-items:center;
   justify-content:space-between;padding:0 14px;font-size:12px;color:var(--muted)}
 .preview-wrap iframe{flex:1;border:0;width:100%;background:#fff;min-height:520px}
+/* 错题本左右分栏 */
+.err-split{display:grid;grid-template-columns:1fr 420px;gap:16px;height:calc(100vh - 170px)}
+.err-list table{table-layout:fixed;width:100%}
+.err-list th,.err-list td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.err-list tr.row.sel td{background:rgba(122,162,247,.16)}
+.err-list td.no{font-size:13px}
+.err-list{overflow:auto;min-width:0}
+.err-detail{overflow:auto;background:var(--panel);border:1px solid var(--line);
+  border-radius:14px;padding:16px;min-width:0}
+.detail-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100%;color:var(--muted);text-align:center;font-size:15px;line-height:1.9}
+.detail-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.detail-head h3{font-size:15px;margin:0}
+/* 排版预设栏 */
+.preset-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#1B1E2B;
+  border-bottom:1px solid var(--line);flex-wrap:wrap}
+.preset-bar .btn{padding:5px 12px;font-size:12px}
 /* 错题照片/标签 */
 .rowthumb{width:44px;height:44px;object-fit:cover;border-radius:8px;display:block;background:#0b0c11}
 .tagchip{display:inline-block;font-size:11px;color:#9DB2FF;background:rgba(122,162,247,.14);
@@ -210,16 +227,74 @@ tr.row:hover td{background:var(--panel2)}
       <button class="btn" onclick="window.location='/api/export/archive'">⬇ 导出档案</button>
       <button class="btn" onclick="loadState()">↻ 刷新</button>
     </div>
-    <table>
-      <thead><tr>
-        <th style="width:96px">题号</th><th style="width:64px">学科</th>
-        <th style="width:64px">照片</th>
-        <th>题干</th><th style="width:92px">状态</th>
-        <th style="width:120px">时间</th><th style="width:96px">操作</th>
-      </tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-    <div class="empty" id="emptyTip" style="display:none"><div style="font-size:44px;margin-bottom:12px">📥</div>还没有错题<br><span style="font-size:12px">手机拍完，打开 App 就会自动同步过来</span></div>
+    <div class="err-split">
+      <div class="err-list">
+        <table>
+          <thead><tr>
+            <th style="width:118px">题号</th><th style="width:60px">学科</th>
+            <th style="width:62px">照片</th>
+            <th>题干</th><th style="width:88px">状态</th>
+            <th style="width:76px">操作</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="emptyTip" style="display:none">
+          <div style="font-size:40px;margin-bottom:10px">📥</div>
+          还没有错题<span style="font-size:12px;display:block">手机拍完，打开 App 就会自动同步</span></div>
+      </div>
+      <div class="err-detail" id="detailPane">
+        <div id="detailEmpty" class="detail-empty">
+          <div style="font-size:38px;margin-bottom:10px">👈</div>
+          点左边任意一道题<br><span style="font-size:12px">在这里编辑题干、错因、我的理解、答案</span>
+        </div>
+        <div id="detailForm" style="display:none">
+          <div class="detail-head">
+            <h3>编辑 <span class="no" id="m_no"></span></h3>
+            <span id="m_aitip" style="font-size:12px;color:var(--muted)"></span>
+          </div>
+          <div id="m_imgs" class="modal-imgs"></div>
+          <div class="toolbar" style="margin-bottom:10px">
+            <button class="btn" id="m_ai" onclick="aiRecognize()">🤖 AI 重新识别</button>
+            <button class="btn danger" onclick="deleteCur()">删除</button>
+            <div style="flex:1"></div>
+            <button class="btn primary" onclick="saveCur()">💾 保存</button>
+          </div>
+          <div class="grid2">
+            <div class="field"><label>学科</label><input type="text" id="m_subject" style="width:100%"></div>
+            <div class="field"><label>状态</label>
+              <select id="m_status" style="width:100%">
+                <option>未解决</option><option>待查</option><option>已解决</option>
+              </select>
+            </div>
+          </div>
+          <div class="field"><label>题干</label><textarea id="m_original"></textarea></div>
+          <div class="field"><label>错因（当时卡在哪）</label><textarea id="m_mistake"></textarea></div>
+          <div class="field"><label>我的理解（对自己讲的话）</label><textarea id="m_idea"></textarea></div>
+          <div class="field"><label>标准答案 / 解题过程</label><textarea id="m_answer"></textarea></div>
+          <div class="field"><label>排版细节（留空=自动；单位 mm）</label>
+            <div class="toolbar" style="margin:0;gap:10px;flex-wrap:wrap">
+              <label style="font-size:12px;color:var(--muted)">错因框
+                <input type="number" id="m_h_mistake" min="0" max="120" placeholder="自动" style="width:64px;margin-left:4px"></label>
+              <label style="font-size:12px;color:var(--muted)">理解框
+                <input type="number" id="m_h_idea" min="0" max="120" placeholder="自动" style="width:64px;margin-left:4px"></label>
+              <label style="font-size:12px;color:var(--muted)">答案框
+                <input type="number" id="m_h_answer" min="0" max="120" placeholder="自动" style="width:64px;margin-left:4px"></label>
+              <label style="font-size:12px;color:var(--muted)">草稿留白
+                <input type="number" id="m_h_blank" min="0" max="150" placeholder="自动" style="width:64px;margin-left:4px"></label>
+            </div>
+          </div>
+          <div class="field"><label>打印选项</label>
+            <div class="toolbar" style="margin:0;gap:14px">
+              <label style="font-size:13px"><input type="checkbox" id="m_show_mistake" checked> 打印错因</label>
+              <label style="font-size:13px"><input type="checkbox" id="m_show_idea" checked> 打印我的理解</label>
+              <label style="font-size:13px"><input type="checkbox" id="m_show_answer" checked> 打印答案</label>
+              <label style="font-size:13px"><input type="checkbox" id="m_cols2"> 双栏排版</label>
+              <label style="font-size:13px"><input type="checkbox" id="m_half"> 半宽（两题并排）</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- 笔记本 -->
@@ -323,6 +398,14 @@ tr.row:hover td{background:var(--panel2)}
           <span>A4 · 210 × 297 mm · 单面打印</span>
           <span id="paperInfo" style="color:#7AA2F7">装订边 20mm</span>
         </div>
+        <div class="preset-bar">
+          <button class="btn" onclick="layoutPreset('auto')">⚡ 一键排版</button>
+          <button class="btn" onclick="layoutPreset('full')">全宽</button>
+          <button class="btn" onclick="layoutPreset('half')">半宽</button>
+          <button class="btn" onclick="layoutPreset('third')">三分</button>
+          <button class="btn" onclick="layoutClear()">↺ 清除自定义</button>
+          <span style="font-size:12px;color:var(--muted)">预设在下面预览里拖动卡片边角也会自动吸附</span>
+        </div>
         <iframe id="previewFrame" src="/preview"></iframe>
       </div>
     </div>
@@ -355,42 +438,6 @@ tr.row:hover td{background:var(--panel2)}
 </main>
 
 <!-- 编辑弹窗 -->
-<div class="mask" id="mask">
-  <div class="modal">
-    <h2>编辑错题 <span class="no" id="m_no"></span></h2>
-    <div id="m_imgs" class="modal-imgs"></div>
-    <div style="margin-bottom:12px">
-      <button class="btn" id="m_ai" onclick="aiRecognize()">🤖 AI 重新识别（抓原题 / 判学科）</button>
-      <span id="m_aitip" style="font-size:12px;color:var(--muted);margin-left:10px"></span>
-    </div>
-    <div class="grid2">
-      <div class="field"><label>学科</label><input type="text" id="m_subject" style="width:100%"></div>
-      <div class="field"><label>状态</label>
-        <select id="m_status" style="width:100%">
-          <option>未解决</option><option>待查</option><option>已解决</option>
-        </select>
-      </div>
-    </div>
-    <div class="field"><label>题干</label><textarea id="m_original"></textarea></div>
-    <div class="field"><label>错因（当时卡在哪）</label><textarea id="m_mistake"></textarea></div>
-    <div class="field"><label>我的理解（对自己讲的话）</label><textarea id="m_idea"></textarea></div>
-    <div class="field"><label>标准答案 / 解题过程</label><textarea id="m_answer"></textarea></div>
-    <div class="field"><label>打印选项</label>
-      <div class="toolbar" style="margin:0;gap:14px">
-        <label style="font-size:13px"><input type="checkbox" id="m_show_mistake" checked> 打印错因</label>
-        <label style="font-size:13px"><input type="checkbox" id="m_show_idea" checked> 打印我的理解</label>
-        <label style="font-size:13px"><input type="checkbox" id="m_show_answer" checked> 打印答案</label>
-        <label style="font-size:13px"><input type="checkbox" id="m_cols2"> 双栏排版</label>
-        <label style="font-size:13px"><input type="checkbox" id="m_half"> 半宽（两题并排）</label>
-      </div>
-    </div>
-    <div class="actions">
-      <button class="btn danger" onclick="deleteCur()">删除</button>
-      <button class="btn" onclick="closeModal()">取消</button>
-      <button class="btn primary" onclick="saveCur()">保存</button>
-    </div>
-  </div>
-</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -489,6 +536,11 @@ function openEdit(id) {
   const e = STATE.errors.find(x => x.id === id);
   if (!e) return;
   curId = id;
+  const de = document.getElementById('detailEmpty');
+  const df = document.getElementById('detailForm');
+  if (de) de.style.display = 'none';
+  if (df) df.style.display = 'block';
+  document.querySelectorAll('tr.row').forEach(tr => tr.classList.toggle('sel', tr.dataset.id === id));
   $('m_no').textContent = '#' + (e.code || String(e.no || '').padStart(3, '0'));
   $('m_subject').value = e.subject || '';
   $('m_status').value = e.status || '未解决';
@@ -502,13 +554,23 @@ function openEdit(id) {
   $('m_show_answer').checked = hide.indexOf('answer') < 0;
   $('m_cols2').checked = (e.cols === 2);
   $('m_half').checked = (e.wide === 'half') || (e.block_w > 0 && e.block_w < 120);
+  const fh = e.field_h || {};
+  ['mistake', 'idea', 'answer', 'blank'].forEach(k => {
+    const el = document.getElementById('m_h_' + k);
+    if (el) el.value = fh[k] ? fh[k] : '';
+  });
   const box = $('m_imgs');
   box.innerHTML = (e.imgs || []).map(u => `<img src="${u}">`).join('');
   const _at = $('m_aitip'); if (_at) _at.textContent = '';
-  $('mask').classList.add('on');
 }
 
-function closeModal() { $('mask').classList.remove('on'); curId = null; }
+function closeModal() {
+  const df = document.getElementById('detailForm');
+  const de = document.getElementById('detailEmpty');
+  if (df) df.style.display = 'none';
+  if (de) de.style.display = 'flex';
+  curId = null;
+}
 
 async function aiRecognize() {
   if (!curId) return;
@@ -549,10 +611,16 @@ async function saveCur() {
   if (!$('m_show_mistake').checked) hide.push('mistake');
   if (!$('m_show_idea').checked) hide.push('idea');
   if (!$('m_show_answer').checked) hide.push('answer');
+  const field_h = {};
+  ['mistake', 'idea', 'answer', 'blank'].forEach(k => {
+    const el = document.getElementById('m_h_' + k);
+    const v = el ? parseFloat(el.value) : 0;
+    if (v > 0) field_h[k] = v;
+  });
   await fetch('/api/block', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      id: curId, hide,
+      id: curId, hide, field_h,
       cols: $('m_cols2').checked ? 2 : 1,
       w: $('m_half').checked ? -1 : 0
     })
@@ -782,6 +850,23 @@ async function pollPending() {
 }
 setInterval(() => { pollPending(); }, 3000);
 
+async function layoutPreset(preset) {
+  await fetch('/api/layout/preset', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ preset, bind: Number($('p_bind').value) || 20 })
+  });
+  toast('已应用：' + ({auto:'一键排版', full:'全部全宽', half:'全部半宽', third:'全部三分'}[preset] || preset));
+  refreshPreview();
+}
+async function layoutClear() {
+  await fetch('/api/layout/preset', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ preset: 'clear' })
+  });
+  toast('已清除自定义尺寸');
+  refreshPreview();
+}
+
 async function saveImport() {
   const tip = document.getElementById('importTip');
   const body = {
@@ -815,7 +900,12 @@ async function saveImport() {
     tip.textContent = '保存失败：' + (j.error || '未知错误');
   }
 }
-if (location.hash) { const h = location.hash.slice(1); if (h) setTimeout(() => switchView(h), 400); }
+if (location.hash) {
+  const _h = decodeURIComponent(location.hash).slice(1);
+  if (['errors','notes','import','print','sync'].indexOf(_h) >= 0) {
+    setTimeout(() => switchView(_h), 400);
+  }
+}
 
 $('search').oninput = renderRows;
 $('statusFilter').onchange = renderRows;
@@ -824,7 +914,7 @@ $('onlyUnprinted').onclick = () => {
   $('onlyUnprinted').classList.toggle('on', onlyUnprinted);
   renderRows();
 };
-$('mask').onclick = (e) => { if (e.target.id === 'mask') closeModal(); };
+
 
 // ===== 排版设置记忆 =====
 const PREF_KEY = 'cuoti_prefs_v1';
@@ -862,7 +952,14 @@ function updatePaperInfo() {
 });
 
 loadPrefs();
-loadState();
+loadState().then(() => {
+  // 支持 #eid:xxx 直接打开某道题
+  const h = decodeURIComponent(location.hash || '');
+  if (h.indexOf('eid:') >= 0) {
+    const id = h.slice(1);
+    setTimeout(() => openEdit(id), 300);
+  }
+});
 loadNotes();
 setInterval(() => { if (document.querySelector('.nav-item.active').dataset.view === 'errors') loadState(); }, 15000);
 </script>

@@ -129,6 +129,7 @@ def _payload():
                 "block_h": e.get("block_h") or 0,
                 "cols": e.get("cols") or 1,
                 "hide": e.get("hide") or [],
+                "field_h": e.get("field_h") or {},
                 "wide": e.get("wide") or "full",
                 "images": [x for x in (e.get("images") or []) if isinstance(x, str)],
                 "imgs": ["/img/" + x for x in (e.get("images") or []) if isinstance(x, str)],
@@ -995,6 +996,33 @@ class H(BaseHTTPRequestHandler):
                     c = _ai_cfg()
                     c["api_key"] = (c.get("api_key") or "")[:8] + "…" if c.get("api_key") else ""
                     self._json(c)
+                elif p == "/api/layout/preset":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    preset = obj.get("preset") or "auto"
+                    try:
+                        bind = float(obj.get("bind") or 20)
+                    except BaseException:
+                        bind = 20.0
+                    content_w = 210.0 - bind - 10.0
+                    gap = 2.5
+                    rows = _errs()
+                    for e in rows:
+                        if preset in ("clear", "auto"):
+                            e.pop("block_w", None)
+                            e.pop("block_h", None)
+                            e.pop("card_h", None)
+                            e["wide"] = "full"
+                        elif preset == "full":
+                            e["wide"] = "full"
+                            e.pop("block_w", None)
+                        elif preset == "half":
+                            e["wide"] = "half"
+                            e.pop("block_w", None)
+                        elif preset == "third":
+                            e["wide"] = "full"
+                            e["block_w"] = round((content_w - 2 * gap) / 3.0, 1)
+                    _save_errs(rows)
+                    self._json({"ok": True, "preset": preset, "count": len(rows)})
                 elif p == "/api/block":
                     obj = json.loads(body.decode("utf-8") or "{}")
                     eid = obj.get("id")
@@ -1015,6 +1043,8 @@ class H(BaseHTTPRequestHandler):
                                 e["block_h"] = float(obj["h"] or 0)
                             if obj.get("cols") is not None:
                                 e["cols"] = int(obj["cols"])
+                            if obj.get("field_h") is not None:
+                                e["field_h"] = dict(obj["field_h"])
                             if obj.get("hide") is not None:
                                 e["hide"] = list(obj["hide"])
                             break
