@@ -435,9 +435,13 @@ def _block_html(e, mode, lay, left, top, wmm, hmm, interactive):
     if interactive:
         extra = ("<div class='grip gripB' title='拖动调高'></div>"
                  "<div class='grip gripR' title='拖动调宽'></div>")
-    return ("<div class='card' data-eid='%s' style='left:%.1fmm;top:%.1fmm;width:%.1fmm;height:%.1fmm'>"
+    try:
+        _minh = lay.content_h(e, wmm) + lay.card_pad * 2 + 1.0
+    except BaseException:
+        _minh = 15.0
+    return ("<div class='card' data-eid='%s' data-min='%.1f' style='left:%.1fmm;top:%.1fmm;width:%.1fmm;height:%.1fmm'>"
             "<div class='%s'>%s</div>%s</div>"
-            % (esc(str(e.get("_eid") or "")), left, top, wmm, hmm,
+            % (esc(str(e.get("_eid") or "")), _minh, left, top, wmm, hmm,
                inner_cls, "".join(parts), extra))
 
 
@@ -539,6 +543,8 @@ SCRIPT = """
   }
   // 参考线
   var gH = document.createElement('div'), gV = document.createElement('div'), tip = document.createElement('div');
+  tip.style.position = 'fixed';
+  tip.style.zIndex = '9999';
   gH.className = 'gline gline-h'; gV.className = 'gline gline-v'; tip.className = 'gtip';
   [gH, gV, tip].forEach(function(x){ x.style.display = 'none'; document.body.appendChild(x); });
   function hideGuides(){ gH.style.display = 'none'; gV.style.display = 'none'; tip.style.display = 'none'; }
@@ -582,23 +588,48 @@ SCRIPT = """
           var availM = parseFloat(pgEl.dataset.avail);
           var gapM = parseFloat(pgEl.dataset.gap || '2.5');
           var all = Array.prototype.slice.call(pgEl.querySelectorAll('.card'));
-          var others = all.filter(function(c){ return c !== card; });
-          // 本页最多：整页高度 - 其它卡片最小高度 - 间距
-          var maxH = availM - gapM * all.length - 15 * others.length;
+          // 按 offsetTop 分行
+          var rows = [];
+          all.forEach(function(c){
+            var tp = Math.round(c.offsetTop);
+            var row = rows.filter(function(r){ return Math.abs(r.top - tp) < 2; })[0];
+            if (!row) { row = { top: tp, cards: [] }; rows.push(row); }
+            row.cards.push(c);
+          });
+          rows.sort(function(a,b){ return a.top - b.top; });
+          var myRow = rows.filter(function(r){ return r.cards.indexOf(card) >= 0; })[0];
+          var baseTopM = rows[0].top * SCALE;
+          rows.forEach(function(r){
+            r.min = Math.max.apply(null, r.cards.map(function(c){ return parseFloat(c.getAttribute('data-min') || '15'); }));
+            r.cur = Math.max.apply(null, r.cards.map(function(c){ return c.offsetHeight * SCALE; }));
+          });
+          var gapsM = Math.max(0, rows.length - 1) * gapM;
+          // 上限：其它行保底后剩给这一行的
+          var otherMin = rows.filter(function(r){ return r !== myRow; })
+                             .reduce(function(a,r){ return a + r.min; }, 0);
+          var maxH = availM - gapsM - otherMin;
           if (nh > maxH) { nh = Math.max(15, Math.floor(maxH / 2.5) * 2.5); window.__capped = true; }
           else { window.__capped = false; }
-          // 实时：其它卡片按比例缩小/放大，填满剩余空间
-          if (others.length) {
-            var freeM = availM - nh - gapM * all.length;
-            var sumM = others.reduce(function(a,c){ return a + c.offsetHeight * SCALE; }, 0);
-            others.forEach(function(c){
-              var cur = c.offsetHeight * SCALE;
-              var h2 = sumM > 1 ? Math.max(15, cur * freeM / sumM) : Math.max(15, freeM / others.length);
-              h2 = Math.round(h2 / 0.5) * 0.5;
-              c.style.height = h2.toFixed(1) + 'mm';
-              c.dataset.flexh = h2.toFixed(1);
+          myRow.h = nh;
+          // 其它行按比例缩放到剩余空间（不低于各自内容最小高度）
+          var freeM = availM - gapsM - nh;
+          var othersCur = rows.filter(function(r){ return r !== myRow; })
+                              .reduce(function(a,r){ return a + r.cur; }, 0);
+          rows.forEach(function(r){
+            if (r === myRow) return;
+            var h2 = othersCur > 1 ? r.cur * freeM / othersCur : freeM / Math.max(1, rows.length - 1);
+            r.h = Math.max(r.min, Math.round(h2 / 0.5) * 0.5);
+          });
+          // 重排 top + 应用高度（实时，不重载页面）
+          var y = baseTopM;
+          rows.forEach(function(r){
+            r.cards.forEach(function(c){
+              c.style.top = y.toFixed(1) + 'mm';
+              c.style.height = r.h.toFixed(1) + 'mm';
+              c.dataset.flexh = r.h.toFixed(1);
             });
-          }
+            y += r.h + gapM;
+          });
         }
         var bottom = r0.top + nh / SCALE;
         gH.style.left = r0.left + 'px';
@@ -607,8 +638,8 @@ SCRIPT = """
         var pgEl = card.closest('.page');
         var cnt = pgEl ? pgEl.querySelectorAll('.card').length : 1;
         tip.textContent = '高 ' + nh.toFixed(1) + ' mm · 本页 ' + cnt + ' 题' + (window.__capped ? ' · 本页已满' : '');
-        tip.style.left = (r0.left + r0.width + 8) + 'px';
-        tip.style.top = (bottom - 10) + 'px';
+        tip.style.left = (e.clientX + 16) + 'px';
+        tip.style.top = (e.clientY + 16) + 'px';
       } else {
         nw = Math.max(35, snapW(sw + (e.clientX - sx) * SCALE));
         var right = r0.left + nw / SCALE;
@@ -616,8 +647,8 @@ SCRIPT = """
         gV.style.height = r0.height + 'px';
         gV.style.left = right + 'px';
         tip.textContent = '宽 ' + nw.toFixed(1) + ' mm';
-        tip.style.left = (right + 8) + 'px';
-        tip.style.top = (r0.top + 6) + 'px';
+        tip.style.left = (e.clientX + 16) + 'px';
+        tip.style.top = (e.clientY + 16) + 'px';
       }
     });
     window.addEventListener('mouseup', function(){

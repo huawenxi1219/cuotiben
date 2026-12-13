@@ -859,6 +859,9 @@ function refreshPreview() {
   } catch (e) {}
   if (typeof PRINTING !== 'undefined' && PRINTING) return;
   const f = $('previewFrame');
+  let sy = 0;
+  try { sy = f.contentWindow.scrollY || 0; } catch (e) {}
+  f.onload = () => { try { f.contentWindow.scrollTo(0, sy); } catch (e) {} };
   f.src = '/preview?' + previewQuery();
 }
 
