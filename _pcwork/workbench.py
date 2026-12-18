@@ -497,7 +497,7 @@ def _block_html(e, mode, lay, left, top, wmm, hmm, interactive):
 
 
 def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False,
-               parity=None, even_reverse=True):
+               parity=None, even_reverse=True, page_code=None):
     groups = []
     seen = {}
     for e in errors:
@@ -549,7 +549,8 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False,
                 out.append("<div class='pguide' style='left:%.1fmm;top:%.1fmm;right:%.1fmm;bottom:%.1fmm'></div>"
                            % (lay.ml, lay.mt, lay.mr, lay.mb))
                 out.append("<div class='psize'>A4 %d × %d mm</div>" % (210, 297))
-            out.append("<div class='corner'>%s</div>" % esc(subj))
+            _clab = esc(subj) + ((" · " + esc(page_code)) if page_code else "")
+            out.append("<div class='corner'>%s</div>" % _clab)
             out.append("<div class='wm'>%s</div>" % esc(subj))
             if parity in ("odd", "even"):
                 side = "正" if parity == "odd" else "反"
@@ -560,16 +561,19 @@ def build_html(errors, title, mode, per_page, lay, doc_title, interactive=False,
                 out.append("<div class='dm dm-bl'>长边翻面</div>")
                 out.append("<div class='dm dm-br db'>↓ 头朝下<br>这一边先送</div>")
                 out.append("<div class='sendbar'></div>")
-            out.append("<div class='head'><b>%s · %s</b><span>第 %d / %d 页</span></div>"
-                       % (esc(subj), mode_name, pi, total))
+            _rlab = ("第 " + esc(page_code) + " 页") if page_code else ("第 %d / %d 页" % (pi, total))
+            out.append("<div class='head'><b>%s · %s</b><span>%s</span></div>"
+                       % (esc(subj), mode_name, _rlab))
             for b in blocks:
                 out.append(_block_html(b["e"], mode, lay, lay.ml + b["x"],
                                        lay.mt + lay.top_h + b["y"],
                                        b["w"], b["h"], interactive))
-            out.append("<div class='foot'><span class='fl'>%s · %s</span>"
-                       "<span class='fc'>第 %d / %d 页 · 总第 %d 页</span>"
+            _flab = (esc(page_code) + " · " + esc(subj) + " · " + mode_name) if page_code else (esc(subj) + " · " + mode_name)
+            _flab2 = (esc(page_code) + " · 第 1 页") if page_code else ("第 %d / %d 页 · 总第 %d 页" % (pi, total, _phys))
+            out.append("<div class='foot'><span class='fl'>%s</span>"
+                       "<span class='fc'>%s</span>"
                        "<span class='fr'></span></div>"
-                       % (esc(subj), mode_name, pi, total, _phys))
+                       % (_flab, _flab2))
             out.append("</div>")
     if not groups:
         out.append("<div class='page'><div class='head'><b>%s</b></div>"

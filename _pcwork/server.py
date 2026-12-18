@@ -130,6 +130,7 @@ def _payload():
                 "cols": e.get("cols") or 1,
                 "hide": e.get("hide") or [],
                 "field_h": e.get("field_h") or {},
+                "page_code": e.get("page_code") or "",
                 "field_images": e.get("field_images") or {},
                 "field_imgs": {k: ["/img/" + x for x in (v or []) if isinstance(x, str)]
                                for k, v in (e.get("field_images") or {}).items()},
@@ -563,6 +564,16 @@ def _opts(q):
     subject = g("subject", "全部")
     only_unprinted = g("unprinted", "1") == "1"
     rows = _errs()
+    ids_s = g("ids", "")
+    if ids_s:
+        wanted = [x for x in ids_s.split(",") if x]
+        byid = {_key(e): e for e in rows}
+        rows = [byid[i] for i in wanted if i in byid]
+        for e in rows:
+            e["_eid"] = _key(e)
+            if not e.get("code"):
+                e["code"] = _make_code(e.get("subject"), e.get("no") or 0)
+        return rows, mode, per_page, bind, subject
     if subject and subject != "全部":
         rows = [e for e in rows if (e.get("subject") or "") == subject]
     if only_unprinted:
@@ -576,6 +587,8 @@ def _opts(q):
 
 
 def _html(q):
+    if (q.get("blank") or [""])[0] == "1":
+        return BLANK_PAGE
     rows, mode, per_page, bind, subject = _opts(q)
     _attach_img_urls(rows)
     lay = wb.Layout(bind_mm=bind, mode=mode, per_page=per_page)
@@ -583,8 +596,9 @@ def _html(q):
     inter = q.get("interactive", ["0"])[0] == "1"
     parity = (q.get("duplex") or [""])[0] or None
     even_rev = (q.get("even_reverse") or ["1"])[0] == "1"
+    pgc = (q.get("page_code") or [""])[0] or None
     return wb.build_html(rows, "错题卡", mode, per_page, lay, "%s · %s" % (subject, name),
-                         inter, parity, even_rev)
+                         inter, parity, even_rev, page_code=pgc)
 
 
 def _notes_path():
@@ -718,6 +732,140 @@ def _rows_by_parity(q2, rows):
         (odd if i % 2 == 0 else even).extend(pg)
     return odd, even
 
+
+# ---------- 页面制打印（一页 = A4 一面） ----------
+PAGE_LETTERS = {"数学": "A", "语文": "B", "英语": "C", "物理": "D", "化学": "E",
+                "生物": "F", "政治": "G", "历史": "H", "地理": "I"}
+_PAGES_DIR = os.path.join(DATA_DIR, "pages")
+_PAGES_FILE = os.path.join(DATA_DIR, "pages.jsonl")
+_DRAFT_FILE = os.path.join(DATA_DIR, "page_draft.json")
+
+
+def _page_letter(subject):
+    s = (subject or "未分类").strip()
+    if s in PAGE_LETTERS:
+        return PAGE_LETTERS[s]
+    used = set(PAGE_LETTERS.values())
+    try:
+        for p in _load_pages():
+            if p.get("letter"):
+                used.add(p.get("letter"))
+    except BaseException:
+        pass
+    for ch in "JKLMNOPQRSTUVWXYZ":
+        if ch not in used:
+            return ch
+    return "Z"
+
+
+def _load_pages():
+    out = []
+    if os.path.exists(_PAGES_FILE):
+        with io.open(_PAGES_FILE, encoding="utf-8-sig") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    out.append(json.loads(line))
+                except BaseException:
+                    pass
+    return out
+
+
+def _save_pages(pages):
+    tmp = _PAGES_FILE + ".tmp"
+    with io.open(tmp, "w", encoding="utf-8") as f:
+        for p in pages:
+            f.write(json.dumps(p, ensure_ascii=False) + "\n")
+    os.replace(tmp, _PAGES_FILE)
+
+
+def _next_page_no(subject):
+    letter = _page_letter(subject)
+    used = [int(p.get("no") or 0) for p in _load_pages() if p.get("letter") == letter]
+    return (max(used) + 1) if used else 1
+
+
+def _page_code_of(subject, no):
+    return "%s%02d" % (_page_letter(subject), no)
+
+
+def _load_draft():
+    try:
+        with io.open(_DRAFT_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except BaseException:
+        return {}
+
+
+def _save_draft(d):
+    try:
+        tmp = _DRAFT_FILE + ".tmp"
+        with io.open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(d, ensure_ascii=False))
+        os.replace(tmp, _DRAFT_FILE)
+    except BaseException:
+        pass
+
+
+def _draft_rows(d):
+    ids = d.get("ids") or []
+    byid = {_key(e): e for e in _errs()}
+    rows = [byid[i] for i in ids if i in byid]
+    for e in rows:
+        e["_eid"] = _key(e)
+        if not e.get("code"):
+            e["code"] = _make_code(e.get("subject"), e.get("no") or 0)
+    return rows
+
+
+def _draft_ensure_code(d):
+    subj = d.get("subject") or ""
+    if subj and not d.get("code"):
+        no = _next_page_no(subj)
+        d["no"] = no
+        d["code"] = _page_code_of(subj, no)
+    return d
+
+
+def _draft_payload(d):
+    rows = _draft_rows(d)
+    d = _draft_ensure_code(d)
+    return {
+        "ok": True,
+        "subject": d.get("subject") or "",
+        "code": d.get("code") or "",
+        "ids": [_key(e) for e in rows],
+        "count": len(rows),
+        "rows": [{"id": _key(e), "code": e.get("code") or "", "subject": e.get("subject") or "",
+                  "title": (e.get("original") or e.get("title") or "")[:60]} for e in rows],
+    }
+
+
+def _page_record(code):
+    for p in _load_pages():
+        if p.get("code") == code:
+            return p
+    return None
+
+
+BLANK_PAGE = """<!doctype html><html><head><meta charset='utf-8'><style>
+@page{size:A4;margin:0}*{box-sizing:border-box}
+html,body{margin:0;background:#e8ebf1;padding:10mm 0 14mm}
+.page{width:210mm;height:297mm;position:relative;overflow:hidden;outline:.5mm solid #7f8794;
+  margin:0 auto 12mm;background:#fff;box-shadow:0 1.5mm 6mm rgba(0,0,0,.18)}
+.ph{position:absolute;left:20mm;right:10mm;top:18mm;bottom:18mm;border:0.5mm dashed #c2c8d2;
+  border-radius:3mm;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:5mm;color:#9aa3b3;font-family:"Microsoft YaHei",sans-serif}
+.ph .a{font-size:18pt;font-weight:700;color:#8a93a3}
+.ph .b{font-size:11pt}
+</style></head><body>
+<div class='page'><div class='ph'><div class='a'>空白页</div>
+<div class='b'>从左侧点选错题，加入本页</div>
+<div class='b' style='font-size:9pt'>A4 · 210 × 297 mm · 单面</div></div></div>
+</body></html>"""
+
 # ---------- 直接打印 ----------
 def _find_edge():
     for p in (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -727,7 +875,7 @@ def _find_edge():
     return None
 
 
-def _doc_html(q):
+def _doc_html(q, page_code=None):
     """和 PDF 导出完全同一套排版，返回 HTML。"""
     rows, mode, per_page, bind, subject = _opts(q)
     _attach_img_urls(rows)
@@ -736,7 +884,7 @@ def _doc_html(q):
     parity = (q.get("duplex") or [""])[0] or None
     even_rev = (q.get("even_reverse") or ["1"])[0] == "1"
     html = wb.build_html(rows, "错题卡", mode, per_page, lay, "%s · %s" % (subject, name),
-                         False, parity, even_rev)
+                         False, parity, even_rev, page_code=page_code)
     return html, rows
 
 
@@ -1192,9 +1340,23 @@ h1{font-size:19px;margin:4px 0 2px}
 .card img{max-width:100%;border-radius:10px;margin-top:8px;display:block}
 .close{float:right;color:#8B93A7;font-size:20px;cursor:pointer}
 .empty{color:#8B93A7;text-align:center;padding:40px 0}
+.searchbox{display:flex;gap:6px;margin:0 0 10px;width:100%;max-width:100%}
+.searchbox input{flex:1 1 0;width:0;min-width:0;background:#1A1D28;border:1px solid #262A3A;color:#E8EBF5;
+  border-radius:10px;padding:8px 10px;font-size:13px;box-sizing:border-box}
+.pgbtn{display:block;width:100%;margin:0 0 12px;background:#1781FF;border:0;color:#fff;
+  border-radius:10px;padding:9px 0;font-size:13px;font-weight:700}
+#list,.item{max-width:100%}.item{overflow:hidden}
+.chips{max-width:100%}
 </style></head><body>
 <h1>池鱼错题</h1>
 <p class=sub id=sub>正在加载…</p>
+<div class=searchbox>
+  <input id=q placeholder="搜题：题干 / 错因 / 题号…" oninput="render()">
+</div>
+<div class=searchbox>
+  <input id=pg placeholder="页码，如 A01" onkeydown="if(event.key==='Enter')openPage()">
+</div>
+<button class=pgbtn onclick="openPage()">看这一页</button>
 <div class=chips id=chips></div>
 <div id=list><div class=empty>加载中…</div></div>
 <div id=mask><div class=card><span class=close id=close>×</span><div id=detail></div></div></div>
@@ -1208,7 +1370,13 @@ function render(){
   var items = [['', '全部 '+STATE.errors.length]].concat(Object.keys(STATE.subjects||{}).map(function(k){return [k,k+' '+STATE.subjects[k]]}));
   box.innerHTML = items.map(function(x){return '<div class="chip '+(x[0]===cur?'on':'')+'" data-s="'+x[0]+'">'+x[1]+'</div>'}).join('');
   box.querySelectorAll('.chip').forEach(function(el){el.onclick=function(){cur=el.dataset.s;render();}});
-  var rows = STATE.errors.filter(function(e){return !cur || e.subject===cur});
+  var kw = (document.getElementById('q').value || '').trim().toLowerCase();
+  var rows = STATE.errors.filter(function(e){
+    if (cur && e.subject !== cur) return false;
+    if (!kw) return true;
+    var hay = ((e.code||'') + ' ' + (e.subject||'') + ' ' + (e.title||'') + ' ' + (e.mistake||'') + ' ' + (e.idea||'') + ' ' + (e.answer||'')).toLowerCase();
+    return hay.indexOf(kw) >= 0;
+  });
   var list = document.getElementById('list');
   if (!rows.length){ list.innerHTML = '<div class=empty>还没有错题</div>'; return; }
   list.innerHTML = rows.slice().reverse().map(function(e){
@@ -1230,6 +1398,11 @@ function show(id){
   if (e.answer) h += '<div class=sec>答案</div><div class=val>'+esc(e.answer)+'</div>';
   document.getElementById('detail').innerHTML = h;
   document.getElementById('mask').classList.add('on');
+}
+function openPage(){
+  var v = (document.getElementById('pg').value || '').trim().toUpperCase();
+  if (!/^[A-Z]\d+$/.test(v)) { alert('页码格式像 A01'); return; }
+  window.open('/page/' + encodeURIComponent(v), '_blank');
 }
 document.getElementById('close').onclick = function(){document.getElementById('mask').classList.remove('on')};
 document.getElementById('mask').onclick = function(ev){if(ev.target.id==='mask')this.classList.remove('on')};
@@ -1465,6 +1638,29 @@ class H(BaseHTTPRequestHandler):
                             "ts": v.get("ts"),
                         })
                 self._json({"ok": True, "pending": items})
+            elif p == "/api/page/current":
+                d = _load_draft()
+                self._json(_draft_payload(d if d.get("ids") else {"ids": []}))
+            elif p == "/api/pages":
+                qs = (q.get("q") or [""])[0].strip().lower()
+                pages = _load_pages()
+                if qs:
+                    pages = [p for p in pages
+                             if qs in (p.get("code") or "").lower()
+                             or qs in (p.get("subject") or "").lower()]
+                pages.sort(key=lambda p: (p.get("letter") or "", int(p.get("no") or 0)))
+                self._json({"ok": True, "pages": pages})
+            elif p == "/api/page/printers":
+                self._json({"ok": True, "printers": _list_printers()})
+            elif p.startswith("/page/"):
+                code = p[len("/page/"):].strip().upper()
+                snap = os.path.join(_PAGES_DIR, code + ".html")
+                if os.path.exists(snap):
+                    with io.open(snap, encoding="utf-8") as f:
+                        self._send(f.read(), "text/html; charset=utf-8", 200,
+                                   {"Cache-Control": "no-store"})
+                else:
+                    self._json({"ok": False, "error": "找不到页面 " + code}, 404)
             elif p == "/api/printers":
                 self._json({"ok": True, "printers": _list_printers()})
             elif p == "/api/state":
@@ -2051,6 +2247,148 @@ class H(BaseHTTPRequestHandler):
                         e.pop("printed_at", None)
                     _save_errs(rows)
                     self._json({"ok": True, "count": len(rows)})
+                elif p == "/api/page/add":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    eid = str(obj.get("id") or "")
+                    d = _load_draft()
+                    ids = list(d.get("ids") or [])
+                    byid = {_key(e): e for e in _errs()}
+                    e = byid.get(eid)
+                    if not e:
+                        self._json({"ok": False, "error": "题不存在"}, 404)
+                        return
+                    if eid in ids:
+                        self._json(_draft_payload(d))
+                        return
+                    esub = (e.get("subject") or "未分类").strip() or "未分类"
+                    if ids and d.get("subject") and esub != d.get("subject"):
+                        self._json({"ok": False, "full": True,
+                                    "error": "本页是「%s」，不能混入「%s」的题。先打印本页，再开新页。" % (d.get("subject"), esub)}, 400)
+                        return
+                    trial = ids + [eid]
+                    trows = [byid[i] for i in trial if i in byid]
+                    lay = wb.Layout(bind_mm=20, mode="answer", per_page=0)
+                    if len(lay.pack(trows)) > 1:
+                        self._json({"ok": False, "full": True,
+                                    "error": "本页已经放满了，再加就放不下。请先点「打印本页」，下一页会自动开始。"}, 400)
+                        return
+                    d["ids"] = trial
+                    d["subject"] = esub
+                    d.pop("code", None)
+                    d = _draft_ensure_code(d)
+                    _save_draft(d)
+                    self._json(_draft_payload(d))
+                elif p == "/api/page/remove":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    eid = str(obj.get("id") or "")
+                    d = _load_draft()
+                    d["ids"] = [x for x in (d.get("ids") or []) if x != eid]
+                    if not d["ids"]:
+                        d = {}
+                    _save_draft(d)
+                    self._json(_draft_payload(_load_draft() or {"ids": []}))
+                elif p == "/api/page/clear":
+                    _save_draft({})
+                    self._json(_draft_payload({"ids": []}))
+                elif p == "/api/page/print":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    d = _load_draft()
+                    rows = _draft_rows(d)
+                    if not rows:
+                        self._json({"ok": False, "error": "本页还是空的，先从侧边栏加几道题"}, 400)
+                        return
+                    d = _draft_ensure_code(d)
+                    subject = d.get("subject") or (rows[0].get("subject") or "未分类")
+                    code = d.get("code") or _page_code_of(subject, _next_page_no(subject))
+                    q2 = {"mode": ["answer"], "per_page": ["0"], "bind": ["20"],
+                          "subject": [subject], "ids": [",".join(_key(e) for e in rows)],
+                          "unprinted": ["0"], "mark_printed": ["0"],
+                          "duplex": [""], "even_reverse": ["1"]}
+                    printer = str(obj.get("printer") or "").strip() if isinstance(obj, dict) else ""
+                    if not printer:
+                        for pr in _list_printers():
+                            if pr["default"]:
+                                printer = pr["name"]
+                                break
+                    if not printer:
+                        printer = "Xiaomi Inkjet 192.168.1.9"
+                    try:
+                        html, _r = _doc_html(q2, page_code=code)
+                        pngs, tmpd = _html_to_pngs(html)
+                        if not pngs:
+                            self._json({"ok": False, "error": "页面渲染失败"}, 500)
+                            return
+                        n = _print_pngs(pngs, printer)
+                        os.makedirs(_PAGES_DIR, exist_ok=True)
+                        snap = os.path.join(_PAGES_DIR, code + ".html")
+                        with io.open(snap, "w", encoding="utf-8") as f:
+                            f.write(html)
+                        now = time.strftime("%Y-%m-%d %H:%M")
+                        rec = {"code": code, "subject": subject, "letter": _page_letter(subject),
+                               "no": int(d.get("no") or 0), "ids": [_key(e) for e in rows],
+                               "count": len(rows), "created": now,
+                               "printed": 1, "last_printed": now, "prints": [now],
+                               "printer": printer}
+                        pages = [x for x in _load_pages() if x.get("code") != code] + [rec]
+                        _save_pages(pages)
+                        allrows = _errs()
+                        idset = set(rec["ids"])
+                        for e in allrows:
+                            if _key(e) in idset:
+                                e["page_code"] = code
+                        _save_errs(allrows)
+                        _save_draft({})
+                        self._json({"ok": True, "code": code, "pages": n, "printer": printer,
+                                    "count": len(rows), "record": rec})
+                    except BaseException as ex:
+                        self._json({"ok": False, "error": str(ex)[:300]}, 500)
+                elif p == "/api/page/reprint":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    code = str(obj.get("code") or "").strip().upper()
+                    snap = os.path.join(_PAGES_DIR, code + ".html")
+                    if not os.path.exists(snap):
+                        self._json({"ok": False, "error": "找不到页面 %s 的快照" % code}, 404)
+                        return
+                    with io.open(snap, encoding="utf-8") as f:
+                        html = f.read()
+                    printer = str(obj.get("printer") or "").strip()
+                    if not printer:
+                        for pr in _list_printers():
+                            if pr["default"]:
+                                printer = pr["name"]
+                                break
+                    if not printer:
+                        printer = "Xiaomi Inkjet 192.168.1.9"
+                    try:
+                        pngs, tmpd = _html_to_pngs(html)
+                        if not pngs:
+                            self._json({"ok": False, "error": "页面渲染失败"}, 500)
+                            return
+                        n = _print_pngs(pngs, printer)
+                        now = time.strftime("%Y-%m-%d %H:%M")
+                        pages = _load_pages()
+                        for p in pages:
+                            if p.get("code") == code:
+                                p["printed"] = int(p.get("printed") or 0) + 1
+                                p["last_printed"] = now
+                                pr = list(p.get("prints") or [])
+                                pr.append(now)
+                                p["prints"] = pr[-50:]
+                        _save_pages(pages)
+                        self._json({"ok": True, "code": code, "pages": n, "printer": printer})
+                    except BaseException as ex:
+                        self._json({"ok": False, "error": str(ex)[:300]}, 500)
+                elif p == "/api/page/copy":
+                    obj = json.loads(body.decode("utf-8") or "{}")
+                    code = str(obj.get("code") or "").strip().upper()
+                    rec = _page_record(code)
+                    if not rec:
+                        self._json({"ok": False, "error": "找不到页面 " + code}, 404)
+                        return
+                    d = {"subject": rec.get("subject") or "", "ids": list(rec.get("ids") or [])}
+                    d = _draft_ensure_code(d)
+                    _save_draft(d)
+                    self._json(_draft_payload(d))
                 elif p == "/api/printed":
                     obj = json.loads(body.decode("utf-8") or "{}")
                     eid = obj.get("id")
