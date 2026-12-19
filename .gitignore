@@ -23,6 +23,19 @@ Thumbs.db
 data/
 *.log
 
+# ===== 密钥、签名证书、环境文件（绝不提交）=====
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+keystore_base64.txt
+ai_config.json
+pc_ai.json
+
 # ===== 临时产物 =====
 *.bak
 _*.png
@@ -42,3 +55,5 @@ _apkstart/
 _tools/
 _poem/node_modules/
 _poem/dist/
+
+_patch_*.py

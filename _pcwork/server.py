@@ -1049,7 +1049,9 @@ def _beacon_loop(port):
 AI_CFG_PATH = os.path.join(DATA_DIR, "pc_ai.json") if DATA_DIR else ""
 
 _AI_DEFAULT = {
-    "api_key": "***REMOVED***",
+    # 密钥绝不写进源码。只从环境变量 DEEPSEEK_API_KEY 或本机
+    # data/pc_ai.json（已被 .gitignore 忽略）读取。
+    "api_key": "",
     "base_url": "https://api.deepseek.com",
     "model": "deepseek-flash",
     "effort": "high",
@@ -1065,6 +1067,18 @@ def _ai_cfg():
                 cfg.update(json.loads(f.read() or "{}"))
     except BaseException:
         pass
+    env_key = (os.environ.get("DEEPSEEK_API_KEY") or "").strip()
+    if env_key:
+        cfg["api_key"] = env_key
+    # 只允许把密钥发送给 DeepSeek 官方 HTTPS 接口，防止本地配置被篡改后泄露密钥。
+    base_url = str(cfg.get("base_url") or "").strip().rstrip("/")
+    try:
+        parsed = urllib.parse.urlsplit(base_url)
+        if parsed.scheme != "https" or parsed.hostname != "api.deepseek.com":
+            base_url = _AI_DEFAULT["base_url"]
+    except BaseException:
+        base_url = _AI_DEFAULT["base_url"]
+    cfg["base_url"] = base_url
     return cfg
 
 
@@ -1076,6 +1090,14 @@ def _ai_save_cfg(cfg):
             f.write(json.dumps(cfg, ensure_ascii=False, indent=2))
     except BaseException:
         pass
+
+
+def _ai_public_cfg():
+    """给网页/局域网的配置视图：只透露是否已配置，绝不返回密钥的任何片段。"""
+    cfg = _ai_cfg()
+    cfg["has_api_key"] = bool((cfg.get("api_key") or "").strip())
+    cfg["api_key"] = ""
+    return cfg
 
 
 def _data_uri(fn):
@@ -1705,9 +1727,7 @@ class H(BaseHTTPRequestHandler):
             elif p == "/api/notes":
                 self._json(_note_payload())
             elif p == "/api/ai/config":
-                c = _ai_cfg()
-                c["api_key"] = (c.get("api_key") or "")[:8] + "…" if c.get("api_key") else ""
-                self._json(c)
+                self._json(_ai_public_cfg())
             elif p == "/api/export/archive":
                 rows = _errs()
                 lines = ["# 池鱼错题本档案\n"]
@@ -1794,10 +1814,6 @@ class H(BaseHTTPRequestHandler):
                     obj = json.loads(body.decode("utf-8") or "{}")
                     on = _set_autostart(bool(obj.get("on")))
                     self._json({"ok": True, "on": on})
-                elif p == "/api/ai/config":
-                    c = _ai_cfg()
-                    c["api_key"] = (c.get("api_key") or "")[:8] + "…" if c.get("api_key") else ""
-                    self._json(c)
                 elif p == "/api/layout/preset":
                     if _printing():
                         self._json({"ok": False, "error": "正在打印中，暂时不能改排版"}, 409)
@@ -2115,7 +2131,8 @@ class H(BaseHTTPRequestHandler):
                 elif p == "/api/ai/config":
                     obj = json.loads(body.decode("utf-8") or "{}")
                     cfg = _ai_cfg()
-                    for k in ("api_key", "base_url", "model"):
+                    # 不允许从局域网接口改 base_url，避免把密钥转发到第三方地址。
+                    for k in ("api_key", "model"):
                         if obj.get(k):
                             cfg[k] = obj[k]
                     _ai_save_cfg(cfg)

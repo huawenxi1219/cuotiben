@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+# Consume the refs Git sends on stdin; scanning all reachable history is stricter.
+cat >/dev/null
+ROOT="$(git rev-parse --show-toplevel)"
+PY="${PYTHON_BIN:-python}"
+if ! command -v "$PY" >/dev/null 2>&1; then
+    PY=python3
+fi
+exec "$PY" "$ROOT/tools/secret_guard.py" --history
