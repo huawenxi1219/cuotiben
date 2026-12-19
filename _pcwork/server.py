@@ -1929,6 +1929,39 @@ class H(BaseHTTPRequestHandler):
                 self._json(_note_payload())
             elif p == "/api/ai/config":
                 self._json(_ai_public_cfg())
+            elif p == "/api/export/backup":
+                import zipfile as _zipf
+                _ts = time.strftime("%Y%m%d_%H%M%S")
+                _tmp = os.path.join(DATA_DIR, "_export_%s.zip" % _ts)
+                try:
+                    _pick_files = {"errors.jsonl", "notes.jsonl", "recycle.jsonl", "pages.jsonl",
+                                   "vocabulary.jsonl", "learning_events.jsonl"}
+                    _pick_dirs = {"images", "pages"}
+                    with _zipf.ZipFile(_tmp, "w", _zipf.ZIP_DEFLATED) as _zf:
+                        for _fn in sorted(_pick_files):
+                            _fp = os.path.join(DATA_DIR, _fn)
+                            if os.path.exists(_fp):
+                                _zf.write(_fp, _fn)
+                        for _dn in sorted(_pick_dirs):
+                            _dp = os.path.join(DATA_DIR, _dn)
+                            if not os.path.isdir(_dp):
+                                continue
+                            for _root, _dirs, _files in os.walk(_dp):
+                                for _f in _files:
+                                    if _f.startswith("."):
+                                        continue
+                                    _full = os.path.join(_root, _f)
+                                    _zf.write(_full, os.path.relpath(_full, DATA_DIR))
+                    with open(_tmp, "rb") as _fh:
+                        _zdata = _fh.read()
+                finally:
+                    try:
+                        os.remove(_tmp)
+                    except BaseException:
+                        pass
+                self._send(_zdata, "application/zip", 200,
+                           {"Content-Disposition": "attachment; filename*=UTF-8''%s" %
+                            urllib.parse.quote("池鱼Study备份_%s.zip" % _ts)})
             elif p == "/api/export/archive":
                 rows = _errs()
                 lines = ["# 池鱼错题本档案\n"]
@@ -2391,6 +2424,109 @@ class H(BaseHTTPRequestHandler):
                     rows = [n for n in _notes() if str(n.get("event_id")) != str(nid)]
                     _save_notes(rows)
                     self._json({"ok": True})
+                elif p == "/api/import/backup":
+                    import zipfile as _zipf
+                    if not body or len(body) < 50:
+                        self._json({"ok": False, "error": "没有收到 zip 文件"}, 400)
+                        return
+                    try:
+                        _zf = _zipf.ZipFile(io.BytesIO(body))
+                    except BaseException:
+                        self._json({"ok": False, "error": "不是有效的 zip 文件"}, 400)
+                        return
+                    _names = _zf.namelist()
+                    for _n in _names:
+                        if _n.startswith("/") or ".." in _n.replace("\\", "/").split("/"):
+                            self._json({"ok": False, "error": "zip 内含越界路径"}, 400)
+                            return
+                    _stats = {"errors": 0, "notes": 0, "images": 0, "pages": 0}
+
+                    def _zjsonl(_name):
+                        try:
+                            _raw = _zf.read(_name).decode("utf-8-sig")
+                        except BaseException:
+                            return None
+                        _out = []
+                        for _line in _raw.splitlines():
+                            _line = _line.strip()
+                            if not _line:
+                                continue
+                            try:
+                                _out.append(json.loads(_line))
+                            except BaseException:
+                                pass
+                        return _out
+
+                    _src = _zjsonl("errors.jsonl")
+                    if _src:
+                        _cur = _errs()
+                        _have = {_key(e) for e in _cur}
+                        for _e in _src:
+                            _k = _key(_e)
+                            if _k not in _have:
+                                _cur.append(_e)
+                                _have.add(_k)
+                                _stats["errors"] += 1
+                        if _stats["errors"]:
+                            _save_errs(_cur)
+                    _srcn = _zjsonl("notes.jsonl")
+                    if _srcn:
+                        try:
+                            _curn = _notes()
+                        except BaseException:
+                            _curn = []
+                        _haven = {str(n.get("event_id") or n.get("id") or "") for n in _curn}
+                        for _nrec in _srcn:
+                            _nk = str(_nrec.get("event_id") or _nrec.get("id") or "")
+                            if _nk and _nk not in _haven:
+                                _curn.append(_nrec)
+                                _haven.add(_nk)
+                                _stats["notes"] += 1
+                        if _stats["notes"]:
+                            try:
+                                _save_notes(_curn)
+                            except BaseException:
+                                pass
+                    _imdir = os.path.join(DATA_DIR, "images")
+                    os.makedirs(_imdir, exist_ok=True)
+                    for _n in _names:
+                        if _n.startswith("images/") and not _n.endswith("/"):
+                            _bn = os.path.basename(_n)
+                            if not _bn:
+                                continue
+                            _dest = os.path.join(_imdir, _bn)
+                            if not os.path.exists(_dest):
+                                try:
+                                    with open(_dest, "wb") as _fh:
+                                        _fh.write(_zf.read(_n))
+                                    _stats["images"] += 1
+                                except BaseException:
+                                    pass
+                    _psrc = _zjsonl("pages.jsonl")
+                    if _psrc:
+                        _pc = _load_pages()
+                        _pcodes = {p.get("code") for p in _pc}
+                        _pdir = os.path.join(DATA_DIR, "pages")
+                        os.makedirs(_pdir, exist_ok=True)
+                        for _rec in _psrc:
+                            _code = str(_rec.get("code") or "")
+                            if not _code or _code in _pcodes:
+                                continue
+                            for _ext in ("png", "pdf"):
+                                _zn = "pages/%s.%s" % (_code, _ext)
+                                if _zn in _names:
+                                    try:
+                                        with open(os.path.join(_pdir, _code + "." + _ext), "wb") as _fh:
+                                            _fh.write(_zf.read(_zn))
+                                    except BaseException:
+                                        pass
+                            _pc.append(_rec)
+                            _pcodes.add(_code)
+                            _stats["pages"] += 1
+                        if _stats["pages"]:
+                            _save_pages(_pc)
+                    _zf.close()
+                    self._json({"ok": True, "stats": _stats})
                 elif p == "/api/export/archive":
                     rows = _errs()
                     lines = ["# 池鱼错题本档案\n"]

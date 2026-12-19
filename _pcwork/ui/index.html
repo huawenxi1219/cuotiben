@@ -289,7 +289,7 @@ tr.row:hover td{background:var(--panel2)}
     <div class="nav-item" data-view="notes"><span class="ico">📓</span>笔记本</div>
     <div class="nav-item" data-view="import"><span class="ico">📷</span>拍照导入</div>
     <div class="nav-item" data-view="pages"><span class="ico">🖨</span>排版打印</div>
-    <div class="nav-item" data-view="sync"><span class="ico">🔗</span>手机同步</div>
+    <div class="nav-item" data-view="sync"><span class="ico">🔗</span>导入 / 导出</div>
   </nav>
   <div class="side-stat">
     共 <b id="statTotal">0</b> 道错题<br>
@@ -316,9 +316,13 @@ tr.row:hover td{background:var(--panel2)}
       </select>
       <label class="chip" id="onlyUnprinted">只看未打印</label>
       <div style="flex:1"></div>
-      <button class="btn" onclick="window.location='/api/export/archive'">⬇ 导出档案</button>
+      <button class="btn primary" onclick="$('impFile').click()" title="选手机导出的 zip，合并进电脑">⬆ 快捷导入</button>
+      <button class="btn" onclick="window.location='/api/export/backup'" title="把电脑全部数据打包成 zip">⬇ 快捷导出</button>
+      <input type="file" id="impFile" accept=".zip" style="display:none" onchange="doImport(this.files[0])">
+      <button class="btn" onclick="window.location='/api/export/archive'">⬇ 导出档案(md)</button>
       <button class="btn" onclick="loadState()">↻ 刷新</button>
     </div>
+    <div id="impResult" style="display:none;margin:0 0 10px;padding:8px 12px;border-radius:10px;background:rgba(158,206,106,.12);border:1px solid rgba(158,206,106,.35);font-size:13px;color:#C9E6B0"></div>
     <div class="err-split">
       <div class="err-list">
         <table>
@@ -596,36 +600,34 @@ tr.row:hover td{background:var(--panel2)}
     </div>
   </section>
 
-  <!-- 手机同步 -->
+  <!-- 手机 ↔ 电脑：导出 / 导入 / 合并 -->
   <section class="view" id="view-sync">
     <div class="sync-hero">
-      <h2 style="font-size:18px;margin-bottom:6px">手机 ↔ 电脑 自动同步</h2>
-      <p style="color:var(--muted)">同一 Wi-Fi 下<b style="color:var(--green)">完全自动</b>：电脑后台跑服务，手机打开 App 就自动连上，不用填 IP、不用点按钮。</p>
-      <div class="sync-big" id="syncAddr">http://—:8766</div>
-      <button class="btn" onclick="copyAddr()">📋 复制地址</button>
-      <ol class="steps">
-        <li><b>电脑</b>：勾上下面「开机自动启动」（只需设一次，以后开机就在后台跑）</li>
-        <li><b>电脑</b>：这个页面开着或最小化都行</li>
-        <li><b>手机</b>：打开 App 就自动同步了；首次可能弹 Windows 防火墙，点「允许」</li>
-        <li><b>手动同步</b>（可选）：手机「我的」→「🔗 局域网同步」→ IP 留空 → 点「连接电脑同步」</li>
-      </ol>
-      <div class="panel" style="margin-top:18px">
-        <div class="switch-row" style="margin:0">
-          <input type="checkbox" id="autostart" onchange="toggleAutostart(this.checked)">
-          <label for="autostart" style="margin:0">开机自动启动（推荐）</label>
-        </div>
+      <h2 style="font-size:18px;margin-bottom:6px">📦 手机 ↔ 电脑：导出 / 导入 / 合并</h2>
+      <p style="color:var(--muted);margin-bottom:14px">不联网、不用同一 Wi-Fi：手机上导出 zip → 传到电脑 → 这里点「导入并合并」。</p>
+
+      <div class="panel" style="margin-bottom:12px">
+        <h3 style="margin-bottom:6px">① 手机导出全部数据</h3>
+        <ol class="steps" style="margin:0">
+          <li>池鱼Study →「我的」→「💾 数据备份与恢复」→「📤 完整备份」→ 选个位置保存</li>
+          <li>会生成一个 <b>池鱼Study备份_年月日_时分秒.zip</b></li>
+          <li>把它发到电脑（微信「文件传输助手」/ 数据线 / QQ 都行）</li>
+        </ol>
       </div>
-      <div class="panel" style="margin-top:16px">
-        <h3 style="margin-bottom:8px">📱 手机看错题（只读）</h3>
-        <div style="font-family:Consolas,monospace;font-size:15px;color:#DCE6FF" id="viewUrl">—</div>
-        <p style="font-size:12px;color:var(--muted);margin-top:6px">
-          手机浏览器打开这个地址，可以按学科翻看全部错题（含图片），不能编辑。
-        </p>
-        <img id="viewQr" style="width:110px;height:110px;border-radius:8px;background:#fff;padding:5px;margin-top:8px">
+
+      <div class="panel" style="margin-bottom:12px">
+        <h3 style="margin-bottom:6px">② 电脑导入（合并，不覆盖已有数据）</h3>
+        <p style="font-size:12px;color:var(--muted);margin:0 0 8px">只加新的错题 / 笔记 / 图片 / 页面存档，电脑上已有的不动。</p>
+        <input type="file" id="impFile2" accept=".zip" style="display:none" onchange="doImport(this.files[0])">
+        <button class="btn primary" onclick="$('impFile2').click()">⬆ 选择手机备份 zip 并合并</button>
+        <div id="impResult2" style="display:none;margin-top:10px;padding:8px 12px;border-radius:10px;background:rgba(158,206,106,.12);border:1px solid rgba(158,206,106,.35);font-size:13px;color:#C9E6B0"></div>
       </div>
-      <p style="color:var(--muted);margin-top:14px;font-size:12px">
-        下方地址只在手机自动找不到电脑时才需要手动填。
-      </p>
+
+      <div class="panel" style="margin-bottom:12px">
+        <h3 style="margin-bottom:6px">③ 电脑导出全部数据（备份 / 换电脑用）</h3>
+        <button class="btn" onclick="window.location='/api/export/backup'">⬇ 导出电脑全部数据（zip）</button>
+        <p style="font-size:12px;color:var(--muted);margin:8px 0 0">含错题、笔记、图片、页面存档（A01…快照）。这个 zip 也能在手机「恢复」里选「合并恢复」。</p>
+      </div>
     </div>
   </section>
 </main>
@@ -1120,8 +1122,8 @@ function switchView(name) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   const v = document.getElementById('view-' + name);
   if (v) v.classList.add('active');
-  const titles = { errors: '错题本', notes: '笔记本', import: '拍照导入', print: '排版打印', pages: '排版打印', sync: '手机同步' };
-  const hints = { errors: '点击任意一行可编辑', notes: '随手记，按学科归档', import: '照片拖进来 → 填内容 → 保存', print: '左边调设置，右边实时看效果', pages: '一张一张：空白页 + 左侧选题 → 打印本页', sync: '同一 Wi-Fi 下手机无线同步' };
+  const titles = { errors: '错题本', notes: '笔记本', import: '拍照导入', print: '排版打印', pages: '排版打印', sync: '导出 / 导入 / 合并' };
+  const hints = { errors: '点击任意一行可编辑', notes: '随手记，按学科归档', import: '照片拖进来 → 填内容 → 保存', print: '左边调设置，右边实时看效果', pages: '一张一张：空白页 + 左侧选题 → 打印本页', sync: '不联网：手机导出 zip → 电脑一键导入合并' };
   document.getElementById('viewTitle').textContent = titles[name] || '';
   document.getElementById('viewHint').textContent = hints[name] || '';
   if (name === 'print') refreshPreview();
@@ -1310,6 +1312,25 @@ async function pgCopy(code) {
     if (j.ok) { PG.draft = j; await pgRefresh(); toast('已复制为新页：' + (j.code || '')); }
     else toast(j.error || '复制失败');
   } catch (e) { toast(e.message); }
+}
+
+// ===== 快捷导入（手机备份 zip → 合并）=====
+async function doImport(file) {
+  if (!file) return;
+  if (!/\.zip$/i.test(file.name)) { toast('请选 .zip 备份文件'); return; }
+  toast('正在导入并合并…');
+  try {
+    const r = await fetch('/api/import/backup', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file });
+    const j = await r.json();
+    if (j.ok) {
+      const s = j.stats || {};
+      const msg = `导入完成：新增错题 ${s.errors || 0} · 笔记 ${s.notes || 0} · 图片 ${s.images || 0} · 页面存档 ${s.pages || 0}`;
+      ['impResult', 'impResult2'].forEach(id => { const el = $(id); if (el) { el.style.display = 'block'; el.textContent = '✅ ' + msg; } });
+      toast('✅ ' + msg);
+      await loadState();
+    } else { toast('导入失败：' + (j.error || '')); }
+  } catch (e) { toast('导入失败：' + e.message); }
+  finally { ['impFile', 'impFile2'].forEach(id => { const f = $(id); if (f) f.value = ''; }); }
 }
 
 // ===== 笔记本 =====
