@@ -38,6 +38,6 @@ Apple Human Interface Guidelines 语料已从 GitHub 下载到本地：
 - 入口：`_pcwork/server.py`（端口 8766）、`_pcwork/workbench.py`（排版/渲染）、`_pcwork/ui/index.html`（PC 工作台）、`_pcwork/watchdog.py`
 - 数据：`data/errors.jsonl`（错题）、`data/notes.jsonl`、`data/images/`、`data/pages/`（整页快照）、`data/pages.jsonl`（页面存档/打印日志）
 - 页面制打印：**一页 = A4 一面**；页号按学科 `A01…`（数学 A、语文 B、英语 C、物理 D、化学 E、生物 F、政治 G、历史 H、地理 I）；每页只放一个学科
-- 接口：`/api/page/current`、`/api/page/add`、`/api/page/remove`、`/api/page/print`、`/api/page/reprint`、`/api/page/copy`、`/api/pages`、`/page/<code>`；手机 `/m`、`/phone`
+- 接口：`/api/page/current`、`/api/page/add`、`/api/page/remove`、`/api/page/print`、`/api/page/reprint`、`/api/page/copy`、`/api/pages`、`/page/<code>`；手机 `/m`（查看/搜索）、`/phone`（拍照）、`/mb`（手机排版：加题/移除/上下移/预览/触发电脑打印/存档）
 - 测试：用 `_run_safe.py` 跑（会备份/还原真实数据），别直接跑会改真实数据的脚本；**不要向真实打印机发测试任务**（用 `__test__` 假打印机）
 - 图片/OCR：`data/pc_ai.json` 里的 key；服务重启：`pythonw.exe _pcwork\watchdog.py`
