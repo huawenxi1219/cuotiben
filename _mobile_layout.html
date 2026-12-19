@@ -1,0 +1,165 @@
+<!doctype html><html lang=zh><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F1017">
+<title>池鱼错题 · 手机排版</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0F1017;color:#E8EBF5;font:15px/1.6 -apple-system,"Microsoft YaHei",sans-serif;padding:0 12px 110px}
+.hd{position:sticky;top:0;background:rgba(15,16,23,.96);z-index:5;padding:10px 0 8px;backdrop-filter:blur(8px);border-bottom:1px solid #1C2030}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.top h1{font-size:19px;margin:0}
+.pill{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:3px 9px;border:1px solid #3A4159;color:#C9D1E4;white-space:nowrap}
+.pill.draft{color:#FFD08A;border-color:#5A4620;background:rgba(255,183,77,.10)}
+.code{color:#FF9E96;font-weight:700}
+.sum{font-size:12.5px;color:#A7AFC2;margin-top:4px}
+.pv{position:relative;width:100%;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #262A3A;aspect-ratio:210/297;margin-top:10px}
+.pv img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}
+.pv .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#666;font-size:13px}
+.pv .tap{position:absolute;right:8px;bottom:8px;font-size:11px;color:#111}
+.pv .tap span{background:rgba(255,255,255,.9);border:1px solid #bbb;border-radius:999px;padding:3px 10px}
+.actions{display:flex;gap:8px;margin-top:10px}
+.btn{flex:1;min-height:46px;border-radius:12px;border:1px solid #262A3A;background:#1A1D28;color:#E8EBF5;font-size:14.5px;font-family:inherit;font-weight:600;cursor:pointer}
+.btn.primary{background:#5B8DEF;border:0;color:#08101F}
+.btn:disabled{opacity:.4}
+.btn:active{filter:brightness(1.1)}
+.sec{margin-top:18px}
+.sec h2{font-size:13px;color:#C2C9DA;margin:0 0 6px;display:flex;gap:6px;align-items:center;font-weight:600}
+.cnt{background:#222739;border-radius:999px;padding:0 7px;font-size:11px;color:#C9D1E4;font-weight:600}
+input{width:100%;min-height:44px;background:#12141D;border:1px solid #262A3A;color:#E8EBF5;border-radius:10px;padding:9px 12px;font-size:15px;font-family:inherit}
+input::placeholder{color:#7C8598}
+input:focus{outline:2px solid rgba(122,162,247,.5);outline-offset:1px;border-color:#7AA2F7}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:6px 0 8px}
+.chip{flex:0 0 auto;min-height:36px;padding:0 13px;border-radius:999px;border:1px solid #262A3A;background:#12141D;color:#C9D1E4;font-size:13px;font-family:inherit;cursor:pointer}
+.chip.on{background:rgba(122,162,247,.18);border-color:#7AA2F7;color:#fff;font-weight:600}
+.card{background:#171926;border:1px solid #262A3A;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.card .r{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card .c{color:#FF9E96;font-weight:700;font-size:12px}
+.card .t{color:#C9D1E4;font-size:13.5px;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .sub{font-size:11px;color:#8B93A7}
+.card .ops{display:flex;gap:6px;margin-top:8px}
+.op{min-height:38px;min-width:42px;padding:0 10px;border-radius:9px;border:1px solid #262A3A;background:#12141D;color:#C9D1E4;font-size:12.5px;font-family:inherit;cursor:pointer}
+.op.add{border-color:#3B5A9A;color:#BBD0FF;flex:1;font-weight:600;min-height:40px}
+.op:active{background:#1F2434}
+.op:disabled{opacity:.35}
+.empty{font-size:12.5px;color:#98A1B5;border:1px dashed #262A3A;border-radius:10px;padding:12px;background:#101320}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:rgba(15,16,23,.96);border-top:1px solid #262A3A;display:flex;gap:8px;backdrop-filter:blur(8px);z-index:6}
+.bar .btn{min-height:48px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:84px;transform:translate(-50%,8px);background:#1D2030;border:1px solid #2A3044;padding:10px 16px;border-radius:12px;font-size:13px;opacity:0;transition:.2s;pointer-events:none;z-index:99;max-width:88vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+a{color:#BBD0FF}
+</style></head><body>
+<div class="hd">
+  <div class="top"><h1>排版打印</h1><span class="pill" id="pill">空白页</span></div>
+  <div class="sum" id="sum">正在加载…</div>
+</div>
+<div class="pv" id="pv" onclick="openBig()"><img id="pvimg" alt="A4 预览" src=""><div class="ph" id="pvph">生成预览中…</div><div class="tap"><span>点一下看大图</span></div></div>
+<div class="actions">
+  <button class="btn" id="clearBtn" onclick="clearDraft()">清空</button>
+  <button class="btn primary" id="printBtn" onclick="printPage()">🖨 打印本页</button>
+</div>
+<div class="sec">
+  <h2>本页题目 <span class="cnt" id="curCnt">0</span></h2>
+  <div id="cur"></div>
+</div>
+<div class="sec">
+  <h2>未归档错题 <span class="cnt" id="poolCnt">0</span></h2>
+  <input id="q" placeholder="搜题干 / 错因 / 题号…" oninput="renderPool()">
+  <div class="chips" id="chips"></div>
+  <div id="pool"></div>
+</div>
+<div class="sec">
+  <h2>页面存档</h2>
+  <input id="pgq" placeholder="搜页码，如 A01" oninput="loadPages()">
+  <div id="arch" style="margin-top:8px"></div>
+</div>
+<div class="bar">
+  <button class="btn" onclick="location.href='/m'">错题本</button>
+  <button class="btn" onclick="window.scrollTo({top:0,behavior:'smooth'})">回顶部</button>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+var S={state:{errors:[]},draft:{ids:[],rows:[],count:0,code:''},pages:[],filter:'',busy:false};
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function toast(m,t){var e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(e._h);e._h=setTimeout(function(){e.classList.remove('on')},t||2400)}
+async function jget(u){try{var r=await fetch(u,{cache:'no-store'});return await r.json()}catch(e){return {ok:false,error:String(e)}}}
+async function jpost(u,b){try{var r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});return await r.json()}catch(e){return {ok:false,error:String(e)}}}
+function pvUrl(){var d=S.draft;if(d&&d.ids&&d.ids.length){return '/preview?ids='+encodeURIComponent(d.ids.join(','))+'&page_code='+encodeURIComponent(d.code||'')+'&mode=answer&bind=20&per_page=0&interactive=0&v='+Date.now()}return '/preview?blank=1&v='+Date.now()}
+function thumbUrl(){var d=S.draft;var ids=(d&&d.ids&&d.ids.length)?d.ids.join(','):'';return '/api/page/thumb?ids='+encodeURIComponent(ids)+'&page_code='+encodeURIComponent((d&&d.code)||'')+'&v='+Date.now()}
+function openBig(){window.open(pvUrl(),'_blank')}
+function setBusy(on){S.busy=!!on;var b=$('printBtn'),c=$('clearBtn'),empty=!(S.draft&&S.draft.count);if(b){b.disabled=S.busy||empty;b.textContent=S.busy?'正在打印…':'🖨 打印本页'}if(c)c.disabled=S.busy||empty}
+function render(){
+  var d=S.draft||{ids:[],rows:[],count:0};var has=!!(d.ids&&d.ids.length);
+  $('pill').textContent=has?'草稿 · 未打印':'空白页';$('pill').className='pill'+(has?' draft':'');
+  $('sum').innerHTML=has?('本页 <b>'+d.count+'</b> 题 · <span class="code">'+esc(d.subject||'')+' '+esc(d.code||'')+'</span>　打印后自动存档'):'本页还是空的 → 在下面「未归档错题」里点题加入';
+  var im=$('pvimg'),ph=$('pvph');var tu=thumbUrl();if(im.getAttribute('data-u')!==tu){im.setAttribute('data-u',tu);ph.style.display='flex';im.onload=function(){ph.style.display='none'};im.onerror=function(){ph.textContent='预览生成失败，点一下看大图';ph.style.display='flex'};im.src=tu}
+  renderCur();renderChips();renderPool();setBusy(false);
+}
+function renderCur(){
+  var rows=(S.draft&&S.draft.rows)||[];
+  $('curCnt').textContent=rows.length;
+  if(!rows.length){$('cur').innerHTML='<div class="empty">还没有题。下面点「＋ 加入本页」。</div>';return}
+  $('cur').innerHTML=rows.map(function(r,i){
+    return '<div class="card"><div class="r"><span class="c">'+esc(r.code||'')+'</span><span class="sub">'+esc(r.subject||'')+'</span></div>'+
+      '<div class="t">'+esc(r.title||'（未填题干）')+'</div>'+
+      '<div class="ops">'+
+      '<button class="op" '+(i===0?'disabled ':'')+'onclick="move(\''+r.id+'\',\'up\')" aria-label="上移">↑ 上移</button>'+
+      '<button class="op" '+(i===rows.length-1?'disabled ':'')+'onclick="move(\''+r.id+'\',\'down\')" aria-label="下移">↓ 下移</button>'+
+      '<button class="op" style="flex:1;border-color:#5A2A2A;color:#FFB4B4" onclick="removeQ(\''+r.id+'\')">× 移除</button>'+
+      '</div></div>';
+  }).join('');
+}
+function renderChips(){
+  var subs=[];(S.state.errors||[]).forEach(function(e){if(!e.page_code&&e.subject&&subs.indexOf(e.subject)<0)subs.push(e.subject)});
+  if(S.filter&&subs.indexOf(S.filter)<0)S.filter='';
+  $('chips').innerHTML=[''].concat(subs).map(function(s){
+    return '<button class="chip '+(S.filter===s?'on':'')+'" onclick="setFilter(\''+esc(s)+'\')">'+(s?esc(s):'全部')+'</button>'}).join('');
+}
+function setFilter(s){S.filter=s;renderChips();renderPool()}
+function renderPool(){
+  var kw=($('q').value||'').trim().toLowerCase();
+  var cur={};(S.draft.ids||[]).forEach(function(i){cur[i]=1});
+  var base=(S.state.errors||[]).filter(function(e){return !e.page_code&&!cur[e.id]});
+  var list=base.filter(function(e){
+    if(S.filter&&e.subject!==S.filter)return false;
+    if(!kw)return true;
+    var h=((e.code||'')+' '+(e.subject||'')+' '+(e.title||'')+' '+(e.mistake||'')+' '+(e.idea||'')+' '+(e.answer||'')).toLowerCase();
+    return h.indexOf(kw)>=0;
+  });
+  $('poolCnt').textContent=base.length;
+  if(!list.length){$('pool').innerHTML='<div class="empty">'+(base.length?'没搜到符合条件的题。':'没有未归档的题了——都归到页面存档里了。')+'</div>';return}
+  $('pool').innerHTML=list.map(function(e){
+    return '<div class="card"><div class="r"><span class="c">'+esc(e.code||'')+'</span><span class="sub">'+esc(e.subject||'')+'</span></div>'+
+      '<div class="t">'+esc(e.title||'（未填题干）')+'</div>'+
+      '<div class="ops"><button class="op add" onclick="addQ(\''+e.id+'\')">＋ 加入本页</button></div></div>';
+  }).join('');
+}
+async function addQ(id){if(S.busy)return;var j=await jpost('/api/page/add',{id:id});if(!j.ok){toast(j.error||'加不进去');return}S.draft=j;render()}
+async function removeQ(id){if(S.busy)return;var j=await jpost('/api/page/remove',{id:id});if(j.ok){S.draft=j;render()}}
+async function move(id,dir){if(S.busy)return;var j=await jpost('/api/page/move',{id:id,dir:dir});if(j.ok){S.draft=j;render()}}
+async function clearDraft(){if(S.busy||!(S.draft&&S.draft.count))return;if(!confirm('清空当前这页？'))return;var j=await jpost('/api/page/clear',{});S.draft=j;render();toast('已清空本页')}
+async function printPage(){
+  if(S.busy)return;if(!S.draft||!S.draft.count){toast('本页还是空的，先加题');return}
+  if(!confirm('打印本页 '+(S.draft.code||'')+'？\n电脑会立刻打印这一页，打完自动存档。'))return;
+  S.busy=true;setBusy(true);toast('正在发送到电脑打印，请稍候…',8000);
+  var j=await jpost('/api/page/print',{printer:''});
+  S.busy=false;
+  if(j.ok){toast('已打印 '+j.code+'，已存档');await reload()}else{setBusy(false);toast('打印失败：'+(j.error||''),4000)}
+}
+async function loadPages(){
+  var q=($('pgq').value||'').trim();var j=await jget('/api/pages?q='+encodeURIComponent(q));S.pages=(j.pages||[]);
+  var el=$('arch');
+  if(!S.pages.length){el.innerHTML='<div class="empty">'+(q?'没搜到这个页码。':'还没有打印存档的页面。')+'</div>';return}
+  el.innerHTML=S.pages.map(function(p){
+    return '<div class="card"><div class="r"><span class="c">'+esc(p.code)+'</span><span class="sub">'+esc(p.subject)+' · '+p.count+' 题</span></div>'+
+      '<div class="sub" style="margin-top:3px">已打印 '+(p.printed||0)+' 次 · 最近 '+esc(p.last_printed||'—')+'</div>'+
+      '<div class="ops"><a class="op" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" href="/page/'+encodeURIComponent(p.code)+'">查看</a>'+
+      '<button class="op" onclick="reprint(\''+p.code+'\')">重打</button>'+
+      '<button class="op" onclick="copyPage(\''+p.code+'\')">复制为新页</button></div></div>';
+  }).join('');
+}
+async function reprint(code){if(S.busy)return;if(!confirm('重打 '+code+'？（按原样再打一次，打印次数 +1）'))return;S.busy=true;toast('正在重打 '+code+'…',6000);var j=await jpost('/api/page/reprint',{code:code,printer:''});S.busy=false;if(j.ok){toast('已重打 '+code);loadPages()}else toast('重打失败：'+(j.error||''),4000)}
+async function copyPage(code){if(S.busy)return;var j=await jpost('/api/page/copy',{code:code});if(j.ok){S.draft=j;render();toast('已复制为新页：'+(j.code||''))}else toast(j.error||'复制失败')}
+async function reload(){S.state=await jget('/api/state');S.draft=await jget('/api/page/current');render();loadPages()}
+reload();
+</script></body></html>
