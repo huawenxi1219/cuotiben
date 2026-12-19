@@ -1,0 +1,43 @@
+# 池鱼错题 · 工作区约定（给 AI 助手）
+
+> 本文件是给后续 AI 会话看的规则。做任何改动前先读。
+
+## 1. 密钥与安全（最高优先级）
+
+- **绝不**把 API Key 写进任何会被 git 跟踪的文件（`_pcwork/server.py` 等）。
+- 密钥只放 `data/pc_ai.json`（已被 `.gitignore` 忽略）或环境变量 `DEEPSEEK_API_KEY`。
+- 已装 pre-commit 钩子：提交中出现 `sk-…` 会被拦截。手动检查：`git diff --cached | grep -E "sk-[A-Za-z0-9]{20,}"`。
+- `data/` 永远不入库；`_patch_*.py` 已加入 `.gitignore`。
+- **不要 git push 含密钥/个人数据的内容**；用户说 GitHub 主要用于打包，不要把这个错题项目连密钥推上去。
+- 任何涉及密钥、隐私、花钱的操作，**第一时间主动**告诉用户风险（2026-12-13 曾把 key 写进公开仓库导致被盗用，教训）。
+
+## 2. 设计规则：Apple HIG（以后所有界面按这个来）
+
+Apple Human Interface Guidelines 语料已从 GitHub 下载到本地：
+`_design_rules/apple-hig/`（51 个文件，来源：`Prisma-Labs-Dev/apple-skills` 的 `skills/hig`）
+
+**本项目所有界面（PC 工作台、手机页、错题卡、弹窗）都按 HIG 原则做：**
+
+| 原则 | 具体要求 |
+|---|---|
+| 清晰 Clarity | 文字清楚、图标含义明确、留白足够；一个屏幕只突出一件事 |
+| 一致性 Consistency | 同一操作在同一位置；字号/颜色/间距/圆角统一；沿用现有组件 |
+| 反馈 Feedback | 每个操作有即时反馈：hover / active / loading / toast / 成功失败提示 |
+| 可触达 Accessibility | 点击区 ≥ 44×44 px；正文对比度 ≥ 4.5:1；**不靠颜色单独传递信息**（形状+文字，黑白打印可用） |
+| 布局 Layout | 8px 栅格；主操作唯一且突出；破坏性操作要确认、能撤销 |
+| 文字 Typography | 系统字体栈；正文 ≥ 13–14px；层级 ≤ 3 级；数字用等宽更整齐 |
+| 动效 Motion | 150–250ms、有目的、不炫技 |
+| 状态 States | 空状态 / 加载 / 错误 / 禁用 都要有明确样式；不要用 `alert()` 做主要反馈（可用 toast/内联） |
+| 深色界面 | 深色底 + 高对比文字；强调色只用在主操作和关键标记上 |
+
+> HIG 原文是 iOS 规则，用在 Web/桌面时按上面的方式适配（44px 点击区、对比、层级、一致性、反馈）。
+> 查原文：`grep -rn "关键词" _design_rules/apple-hig/`；索引见 `apple-hig/hig-index.md`。
+
+## 3. 项目要点
+
+- 入口：`_pcwork/server.py`（端口 8766）、`_pcwork/workbench.py`（排版/渲染）、`_pcwork/ui/index.html`（PC 工作台）、`_pcwork/watchdog.py`
+- 数据：`data/errors.jsonl`（错题）、`data/notes.jsonl`、`data/images/`、`data/pages/`（整页快照）、`data/pages.jsonl`（页面存档/打印日志）
+- 页面制打印：**一页 = A4 一面**；页号按学科 `A01…`（数学 A、语文 B、英语 C、物理 D、化学 E、生物 F、政治 G、历史 H、地理 I）；每页只放一个学科
+- 接口：`/api/page/current`、`/api/page/add`、`/api/page/remove`、`/api/page/print`、`/api/page/reprint`、`/api/page/copy`、`/api/pages`、`/page/<code>`；手机 `/m`、`/phone`
+- 测试：用 `_run_safe.py` 跑（会备份/还原真实数据），别直接跑会改真实数据的脚本；**不要向真实打印机发测试任务**（用 `__test__` 假打印机）
+- 图片/OCR：`data/pc_ai.json` 里的 key；服务重启：`pythonw.exe _pcwork\watchdog.py`

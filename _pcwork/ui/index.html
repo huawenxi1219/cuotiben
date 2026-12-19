@@ -145,20 +145,53 @@ tr.row:hover td{background:var(--panel2)}
 .dup-steps{font-size:12px;color:var(--muted);line-height:1.7}
 .dup-tip{font-size:11px;color:#5b6478;margin-top:8px;line-height:1.6}
 /* 页面制排版 */
-.pg-left{overflow:auto;max-height:calc(100vh - 150px)}
-.pg-pool{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
-.pg-item{background:#12141D;border:1px solid var(--line);border-radius:9px;padding:8px 10px;
-  cursor:pointer;font-size:13px;line-height:1.5}
-.pg-item:hover{border-color:var(--accent)}
+.pg-left{overflow:auto;max-height:calc(100vh - 150px);display:flex;flex-direction:column;gap:8px}
+.pg-left h3{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.pg-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pg-pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:3px 9px;
+  border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pg-pill.draft{color:#FFD08A;border-color:#5A4620;background:rgba(255,183,77,.10)}
+.pg-toolbar{margin:0;gap:8px}
+.pg-left .btn{min-height:40px}
+.pg-left .btn.pg-main{min-height:44px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.pg-left input{width:100%;min-height:40px;background:#12141D;border:1px solid var(--line);color:#E8EBF5;
+  border-radius:10px;padding:9px 12px;font-size:13px;box-sizing:border-box}
+.pg-left input::placeholder{color:#7C8598}
+.pg-left input:focus{outline:2px solid rgba(122,162,247,.45);outline-offset:1px;border-color:var(--accent)}
+.pg-left input:focus-visible{outline:2px solid rgba(122,162,247,.55);outline-offset:1px}
+.pg-sect{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 0}
+.pg-sect label{font-size:12px;color:#C2C9DA;font-weight:600;display:inline-flex;align-items:center;gap:6px;margin:0}
+.pg-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;
+  border-radius:999px;background:#222739;color:#C9D1E4;font-size:11px;font-weight:600}
+.pg-chips{display:flex;gap:6px;flex-wrap:wrap}
+.pg-chip{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 12px;border-radius:999px;
+  border:1px solid var(--line);background:#12141D;color:#C9D1E4;font-size:12px;cursor:pointer;
+  text-decoration:none;font-family:inherit;transition:border-color .15s,background .15s}
+.pg-chip:hover{border-color:var(--accent);color:#fff}
+.pg-chip:focus-visible{outline:2px solid rgba(122,162,247,.55);outline-offset:1px}
+.pg-chip.on{background:rgba(122,162,247,.16);border-color:var(--accent);color:#fff;font-weight:600}
+.pg-pool{display:flex;flex-direction:column;gap:6px}
+.pg-item{display:block;width:100%;background:#12141D;border:1px solid var(--line);border-radius:10px;
+  padding:10px 12px;cursor:pointer;font-size:13px;line-height:1.5;min-height:48px;text-align:left;
+  color:var(--text);font-family:inherit;transition:border-color .15s,background .15s}
+.pg-item:hover{border-color:var(--accent);background:#161A26}
+.pg-item:focus-visible{outline:2px solid rgba(122,162,247,.55);outline-offset:1px;border-color:var(--accent)}
+.pg-item:active{background:#1A1F2E}
 .pg-item.arch{cursor:default}
+.pg-item.arch:hover{border-color:var(--line);background:#12141D}
 .pg-item .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.pg-item .c{color:#FF8A80;font-weight:700;font-size:12px}
-.pg-item .t{color:#9AA3B8;font-size:11px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pg-left input{width:100%;background:#12141D;border:1px solid var(--line);color:#E8EBF5;
-  border-radius:9px;padding:8px 10px;font-size:13px;box-sizing:border-box}
-.pg-cur{display:flex;flex-direction:column;gap:5px;margin-bottom:6px}
-.pg-cur .ci{display:flex;justify-content:space-between;align-items:center;background:#12141D;
-  border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px}
+.pg-item .c{color:#FF9E96;font-weight:700;font-size:12px;letter-spacing:.2px}
+.pg-item .t{color:#A7AFC2;font-size:12px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg-item .meta{font-size:11px;color:var(--muted);margin-top:4px}
+.pg-item .btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.pg-cur{display:flex;flex-direction:column;gap:6px}
+.pg-cur .ci{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#12141D;
+  border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px;font-size:12.5px;min-height:44px}
+.pg-cur .ci .ci-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg-cur .ci .x{min-height:34px;min-width:36px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;white-space:nowrap;flex:0 0 auto}
+.pg-empty{font-size:12.5px;color:#98A1B5;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;
+  background:#101320;line-height:1.6}
 /* 打印统计 */
 .print-summary{margin-bottom:10px;padding:8px 10px;border-radius:9px;background:rgba(122,162,247,.10);
   border:1px solid rgba(122,162,247,.35);font-size:12px;line-height:1.7;color:#DCE6FF}
@@ -527,22 +560,30 @@ tr.row:hover td{background:var(--panel2)}
   <section class="view" id="view-pages">
     <div class="print-grid">
       <div class="panel pg-left">
-        <h3>当前页 <span id="pgCode" class="no">新页</span></h3>
+        <div class="pg-head">
+          <h3>当前页 <span id="pgCode" class="no">新页</span></h3>
+          <span id="pgPill" class="pg-pill">空白页</span>
+        </div>
         <div id="pgSummary" class="print-summary"></div>
-        <div class="toolbar" style="margin:0 0 8px;gap:6px">
-          <button class="btn primary" style="flex:1" onclick="pgPrint()">🖨 打印本页</button>
-          <button class="btn ghost" onclick="pgClear()">清空</button>
+        <div class="toolbar pg-toolbar">
+          <button type="button" class="btn primary pg-main" style="flex:1" id="pgPrintBtn" onclick="pgPrint()">🖨 打印本页</button>
+          <button type="button" class="btn ghost" id="pgClearBtn" onclick="pgClear()">清空</button>
         </div>
         <div id="pgCur" class="pg-cur"></div>
-        <div class="field" style="margin-top:10px">
-          <label>未归档错题（点一下加入本页）</label>
-          <input id="pgSearch" placeholder="搜题干 / 错因 / 题号…" oninput="pgRenderPool()">
+
+        <div class="pg-sect">
+          <label for="pgSearch">未归档错题 <span id="pgPoolCount" class="pg-count">0</span></label>
+          <span style="font-size:11px;color:var(--muted)">点一下加入本页</span>
         </div>
+        <div class="pg-chips" id="pgChips"></div>
+        <input id="pgSearch" placeholder="搜题干 / 错因 / 题号…" oninput="pgRenderPool()" aria-label="搜索未归档错题">
         <div id="pgPool" class="pg-pool"></div>
-        <div class="field" style="margin-top:16px">
-          <label>页面存档（搜页码，如 A01）</label>
-          <input id="pgFind" placeholder="A01 / 数学" oninput="pgLoadPages()">
+
+        <div class="pg-sect">
+          <label for="pgFind">页面存档 <span id="pgArchCount" class="pg-count">0</span></label>
+          <span style="font-size:11px;color:var(--muted)">搜页码，如 A01</span>
         </div>
+        <input id="pgFind" placeholder="A01 / 数学" oninput="pgLoadPages()" aria-label="搜索页面存档">
         <div id="pgArch" class="pg-pool"></div>
       </div>
       <div class="preview-wrap">
@@ -550,7 +591,7 @@ tr.row:hover td{background:var(--panel2)}
           <span>A4 · 210 × 297 mm · 单面</span>
           <span id="pgHint" style="color:#FFB74D"></span>
         </div>
-        <iframe id="pgFrame" src="about:blank"></iframe>
+        <iframe id="pgFrame" src="about:blank" title="当前页 A4 预览"></iframe>
       </div>
     </div>
   </section>
@@ -1097,129 +1138,155 @@ document.querySelectorAll('.nav-item').forEach(el => {
 });
 
 // ===== 页面制排版打印 =====
-let PG = { draft: { ids: [], rows: [], code: '', subject: '', count: 0 }, pages: [], busy: false };
+let PG = { draft: { ids: [], rows: [], code: '', subject: '', count: 0 }, pages: [], busy: false, filter: '' };
 function pgEsc(s) {
   return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
-
+function pgSetBusy(on) {
+  PG.busy = !!on;
+  const b = $('pgPrintBtn'), c = $('pgClearBtn');
+  const empty = !(PG.draft && PG.draft.count);
+  if (b) { b.disabled = PG.busy || empty; if (PG.busy) b.textContent = '正在打印…'; else b.textContent = '🖨 打印本页'; }
+  if (c) c.disabled = PG.busy || empty;
+}
 async function pgLoad() { await pgRefresh(); await pgLoadPages(); }
 
 async function pgRefresh() {
   try {
     const j = await (await fetch('/api/page/current')).json();
     PG.draft = j || {};
-    const codeEl = document.getElementById('pgCode');
-    if (codeEl) codeEl.textContent = j.code || '新页';
-    const sum = document.getElementById('pgSummary');
-    if (sum) {
-      sum.innerHTML = j.count
-        ? `本页 <b>${j.count}</b> 题 · ${pgEsc(j.subject || '')} · <b>${pgEsc(j.code || '')}</b><br><span class="un">还没打印</span> · 打印后自动存档`
-        : '本页还是空的 → 从下面「未归档错题」里点题加入<br>一次只排一页、只打一页';
+    const has = !!(j.ids && j.ids.length);
+    if ($('pgCode')) $('pgCode').textContent = j.code || '新页';
+    const pill = $('pgPill');
+    if (pill) { pill.textContent = has ? '草稿 · 未打印' : '空白页'; pill.className = 'pg-pill' + (has ? ' draft' : ''); }
+    if ($('pgSummary')) $('pgSummary').innerHTML = has
+      ? `本页 <b>${j.count}</b> 题 · ${pgEsc(j.subject || '')} · <b>${pgEsc(j.code || '')}</b><br>打印后自动存档，以后可按页码重打`
+      : '本页还是空的 → 从下面「未归档错题」里点题加入<br>一次只排一页、只打一页';
+    if ($('pgFrame')) {
+      $('pgFrame').src = has
+        ? ('/preview?ids=' + encodeURIComponent(j.ids.join(',')) + '&page_code=' + encodeURIComponent(j.code || '') +
+           '&mode=answer&bind=20&per_page=0&interactive=0&v=' + Date.now())
+        : ('/preview?blank=1&v=' + Date.now());
     }
-    const f = document.getElementById('pgFrame');
-    if (f) {
-      if (j.ids && j.ids.length) {
-        f.src = '/preview?ids=' + encodeURIComponent(j.ids.join(',')) +
-                '&page_code=' + encodeURIComponent(j.code || '') +
-                '&mode=answer&bind=20&per_page=0&interactive=0&v=' + Date.now();
-      } else {
-        f.src = '/preview?blank=1&v=' + Date.now();
-      }
-    }
+    if ($('pgHint')) $('pgHint').textContent = has ? ('当前页 ' + (j.code || '') + ' · 还没打印') : '';
+    pgSetBusy(false);
     pgRenderCurrent();
+    pgRenderChips();
     pgRenderPool();
   } catch (e) {}
 }
 
+function pgRenderChips() {
+  const box = $('pgChips'); if (!box) return;
+  const items = (STATE.errors || []).filter(e => !e.page_code);
+  const subs = [];
+  items.forEach(e => { if (e.subject && subs.indexOf(e.subject) < 0) subs.push(e.subject); });
+  if (PG.filter && subs.indexOf(PG.filter) < 0) PG.filter = '';
+  box.innerHTML = ['', ...subs].map(s =>
+    `<button type="button" class="pg-chip ${PG.filter === s ? 'on' : ''}" onclick="pgSetFilter('${pgEsc(s)}')">${s ? pgEsc(s) : '全部'}</button>`
+  ).join('');
+}
+function pgSetFilter(s) { PG.filter = s; pgRenderChips(); pgRenderPool(); }
+
 function pgRenderCurrent() {
-  const box = document.getElementById('pgCur');
-  if (!box) return;
+  const box = $('pgCur'); if (!box) return;
   const rows = (PG.draft && PG.draft.rows) || [];
+  if (!rows.length) {
+    box.innerHTML = '<div class="pg-empty">还没有题。下面「未归档错题」点一下就能加进来。</div>';
+    return;
+  }
   box.innerHTML = rows.map(r =>
-    `<div class="ci"><span><b>${pgEsc(r.code || '')}</b> ${pgEsc((r.title || '').slice(0, 16))}</span>` +
-    `<button class="btn ghost" style="padding:2px 8px;font-size:11px" onclick="pgRemove('${r.id}')">× 移除</button></div>`
+    `<div class="ci"><span class="ci-t"><b>${pgEsc(r.code || '')}</b> ${pgEsc(r.title || '')}</span>` +
+    `<button type="button" class="btn ghost x" aria-label="从本页移除 ${pgEsc(r.code || '')}" onclick="pgRemove('${r.id}')">× 移除</button></div>`
   ).join('');
 }
 
 function pgRenderPool() {
-  const el = document.getElementById('pgPool');
-  if (!el) return;
-  const kw = (document.getElementById('pgSearch').value || '').trim().toLowerCase();
+  const el = $('pgPool'); if (!el) return;
+  const kw = ($('pgSearch').value || '').trim().toLowerCase();
   const curIds = new Set((PG.draft && PG.draft.ids) || []);
-  const items = (STATE.errors || []).filter(e => !e.page_code && !curIds.has(e.id));
-  const list = items.filter(e => {
+  const base = (STATE.errors || []).filter(e => !e.page_code && !curIds.has(e.id));
+  const items = base.filter(e => {
+    if (PG.filter && e.subject !== PG.filter) return false;
     if (!kw) return true;
     const hay = ((e.code || '') + ' ' + (e.subject || '') + ' ' + (e.title || '') + ' ' + (e.mistake || '') + ' ' + (e.idea || '') + ' ' + (e.answer || '')).toLowerCase();
     return hay.indexOf(kw) >= 0;
   });
-  if (!list.length) {
-    el.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:6px">' +
-      (items.length ? '没搜到' : '没有未归档的题了（都归档到页面里了）') + '</div>';
+  if ($('pgPoolCount')) $('pgPoolCount').textContent = base.length;
+  if (!items.length) {
+    el.innerHTML = '<div class="pg-empty">' + (base.length ? '没搜到符合条件的题。' : '没有未归档的题了——都归到页面存档里了。') + '</div>';
     return;
   }
-  el.innerHTML = list.map(e =>
-    `<div class="pg-item" onclick="pgAdd('${e.id}')"><div class="row"><span class="c">${pgEsc(e.code || '')}</span>` +
-    `<span style="font-size:11px;color:#8B93A7">${pgEsc(e.subject || '')}</span></div>` +
-    `<div class="t">${pgEsc(e.title || '（未填题干）')}</div></div>`).join('');
+  el.innerHTML = items.map(e =>
+    `<button type="button" class="pg-item" onclick="pgAdd('${e.id}')" title="点一下加入本页">` +
+    `<div class="row"><span class="c">${pgEsc(e.code || '')}</span><span style="font-size:11px;color:#A7AFC2">${pgEsc(e.subject || '')}</span></div>` +
+    `<div class="t">${pgEsc(e.title || '（未填题干）')}</div></button>`).join('');
 }
 
 async function pgAdd(id) {
+  if (PG.busy) return;
   try {
     const r = await fetch('/api/page/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
     const j = await r.json();
-    if (!j.ok) { alert(j.error || '加不进去'); return; }
+    if (!j.ok) { toast(j.error || '加不进去'); return; }
     PG.draft = j;
     await pgRefresh();
-  } catch (e) { alert(e.message); }
+  } catch (e) { toast(e.message); }
 }
 
 async function pgRemove(id) {
-  const j = await (await fetch('/api/page/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })).json();
-  PG.draft = j; await pgRefresh();
+  if (PG.busy) return;
+  try {
+    const j = await (await fetch('/api/page/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })).json();
+    PG.draft = j; await pgRefresh();
+  } catch (e) { toast(e.message); }
 }
 
 async function pgClear() {
+  if (PG.busy || !PG.draft.count) return;
   if (!confirm('清空当前这页？')) return;
-  const j = await (await fetch('/api/page/clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json();
-  PG.draft = j; await pgRefresh();
+  try {
+    const j = await (await fetch('/api/page/clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json();
+    PG.draft = j; await pgRefresh(); toast('已清空本页');
+  } catch (e) { toast(e.message); }
 }
 
 async function pgPrint() {
   if (PG.busy) return;
-  if (!PG.draft || !PG.draft.count) { alert('本页还是空的，先从左边加题'); return; }
+  if (!PG.draft || !PG.draft.count) { toast('本页还是空的，先从左边加题'); return; }
   if (!confirm('打印本页 ' + (PG.draft.code || '') + '？\n打完会自动存档，以后可按页码重打。')) return;
   const printer = $('p_printer') ? $('p_printer').value : '';
-  PG.busy = true;
-  toast('正在打印…');
+  PG.busy = true; pgSetBusy(true);
+  toast('正在打印，请稍候…');
   try {
     const j = await (await fetch('/api/page/print', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ printer }) })).json();
     if (j.ok) {
-      alert('已打印 ' + j.code + '（' + j.pages + ' 页），并已存档');
+      toast('已打印 ' + j.code + '（' + j.pages + ' 页），已存档');
       await loadState();
       await pgLoad();
-    } else alert('打印失败：' + (j.error || ''));
-  } catch (e) { alert('打印失败：' + e.message); }
-  finally { PG.busy = false; }
+    } else { toast('打印失败：' + (j.error || '')); }
+  } catch (e) { toast('打印失败：' + e.message); }
+  finally { PG.busy = false; pgSetBusy(false); }
 }
 
 async function pgLoadPages() {
-  const q = (document.getElementById('pgFind').value || '').trim();
+  const q = ($('pgFind').value || '').trim();
   try {
     const j = await (await fetch('/api/pages?q=' + encodeURIComponent(q))).json();
     PG.pages = j.pages || [];
-    const el = document.getElementById('pgArch');
-    if (!el) return;
+    if ($('pgArchCount')) $('pgArchCount').textContent = PG.pages.length;
+    const el = $('pgArch'); if (!el) return;
     el.innerHTML = PG.pages.length ? PG.pages.map(p =>
       `<div class="pg-item arch">
-         <div class="row"><span class="c">${pgEsc(p.code)}</span><span style="font-size:11px;color:#8B93A7">${pgEsc(p.subject)} · ${p.count} 题</span></div>
-         <div class="t">已打印 ${p.printed || 0} 次 · 最近 ${pgEsc(p.last_printed || '—')}</div>
-         <div class="row" style="margin-top:6px">
-           <a class="btn ghost" style="padding:3px 10px;font-size:11px;text-decoration:none" target="_blank" href="/page/${encodeURIComponent(p.code)}">查看</a>
-           <button class="btn" style="padding:3px 10px;font-size:11px" onclick="pgReprint('${p.code}')">重打</button>
-           <button class="btn ghost" style="padding:3px 10px;font-size:11px" onclick="pgCopy('${p.code}')">复制为新页</button>
+         <div class="row"><span class="c">${pgEsc(p.code)}</span><span style="font-size:11px;color:#A7AFC2">${pgEsc(p.subject)} · ${p.count} 题</span></div>
+         <div class="meta">已打印 ${p.printed || 0} 次 · 最近 ${pgEsc(p.last_printed || '—')}</div>
+         <div class="btns">
+           <a class="pg-chip" target="_blank" rel="noopener" href="/page/${encodeURIComponent(p.code)}">查看</a>
+           <button type="button" class="pg-chip" onclick="pgReprint('${p.code}')">重打</button>
+           <button type="button" class="pg-chip" onclick="pgCopy('${p.code}')">复制为新页</button>
          </div>
        </div>`).join('')
-      : '<div style="font-size:12px;color:var(--muted);padding:6px">' + (q ? '没搜到这个页码' : '还没有打印存档的页面') + '</div>';
+      : '<div class="pg-empty">' + (q ? '没搜到这个页码。' : '还没有打印存档的页面。') + '</div>';
   } catch (e) {}
 }
 
@@ -1227,20 +1294,22 @@ async function pgReprint(code) {
   if (PG.busy) return;
   if (!confirm('重打 ' + code + '？（按原样再打印一次，打印次数 +1）')) return;
   const printer = $('p_printer') ? $('p_printer').value : '';
-  PG.busy = true;
+  PG.busy = true; pgSetBusy(true);
   toast('正在重打 ' + code + '…');
   try {
     const j = await (await fetch('/api/page/reprint', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, printer }) })).json();
-    if (j.ok) { alert('已重打 ' + code); await pgLoadPages(); }
-    else alert('重打失败：' + (j.error || ''));
-  } catch (e) { alert('重打失败：' + e.message); }
-  finally { PG.busy = false; }
+    if (j.ok) { toast('已重打 ' + code); await pgLoadPages(); }
+    else toast('重打失败：' + (j.error || ''));
+  } catch (e) { toast('重打失败：' + e.message); }
+  finally { PG.busy = false; pgSetBusy(false); }
 }
 
 async function pgCopy(code) {
-  const j = await (await fetch('/api/page/copy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })).json();
-  if (j.ok) { PG.draft = j; await pgRefresh(); toast('已复制为新页：' + (j.code || '')); }
-  else alert(j.error || '复制失败');
+  try {
+    const j = await (await fetch('/api/page/copy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })).json();
+    if (j.ok) { PG.draft = j; await pgRefresh(); toast('已复制为新页：' + (j.code || '')); }
+    else toast(j.error || '复制失败');
+  } catch (e) { toast(e.message); }
 }
 
 // ===== 笔记本 =====
