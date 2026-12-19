@@ -3381,6 +3381,74 @@ def init_content_lib():
                 json.dump(defaults.get(subject, {"subject": subject}), f, ensure_ascii=False, indent=2)
 
 
+# ========== 页面制错题卡（池鱼Study）：页号 A01… / 页面存档 / 打印日志 ==========
+PAGE_LETTERS = {"数学": "A", "语文": "B", "英语": "C", "物理": "D", "化学": "E",
+                "生物": "F", "政治": "G", "历史": "H", "地理": "I"}
+
+
+def _pg_dir():
+    d = os.path.join(DATA_DIR, "pages")
+    try:
+        os.makedirs(d, exist_ok=True)
+    except BaseException:
+        pass
+    return d
+
+
+def _pg_file():
+    return os.path.join(DATA_DIR, "pages.jsonl")
+
+
+def _pg_load():
+    try:
+        p = _pg_file()
+        if os.path.exists(p):
+            return load_jsonl(p)
+    except BaseException:
+        pass
+    return []
+
+
+def _pg_save(pages):
+    try:
+        save_jsonl(_pg_file(), pages)
+    except BaseException as _be:
+        _diag_log(_be, "pg_save")
+
+
+def _pg_letter(subject):
+    s = (subject or "未分类").strip() or "未分类"
+    if s in PAGE_LETTERS:
+        return PAGE_LETTERS[s]
+    used = set(PAGE_LETTERS.values())
+    for p in _pg_load():
+        if p.get("letter"):
+            used.add(p.get("letter"))
+    for ch in "JKLMNOPQRSTUVWXYZ":
+        if ch not in used:
+            return ch
+    return "Z"
+
+
+def _pg_next_no(subject, pages=None):
+    pages = pages if pages is not None else _pg_load()
+    letter = _pg_letter(subject)
+    nums = [int(p.get("no") or 0) for p in pages if p.get("letter") == letter]
+    return (max(nums) + 1) if nums else 1
+
+
+def _pg_code(subject, no):
+    return "%s%02d" % (_pg_letter(subject), int(no))
+
+
+def _pg_find(code):
+    c = (code or "").strip().upper()
+    for p in _pg_load():
+        if (p.get("code") or "").upper() == c:
+            return p
+    return None
+
+
 def main(page: ft.Page):
     _install_deepseek_post_shim()
     try:
@@ -9075,296 +9143,341 @@ def main(page: ft.Page):
                 open_function_page(subj, "错题卡排版")
 
             def build_cards_page(subject=None):
-                """在 App 里直接排好 A4 错题卡，预览后导出 PDF/PNG 给打印机。"""
+                """页面制错题卡：空白页 → 从下面加未归档题 → 自动排满 → 打印并存档 → 按页码重打。"""
                 import base64 as _b64
+                try:
+                    from PIL import Image as _PILImage
+                except BaseException:
+                    _PILImage = None
 
-                st = {"per": 6, "blank": False, "days": "", "pages": [], "idx": 0, "mode": "question"}
-
+                _S = ["全部", "数学", "语文", "英语", "物理", "化学", "生物", "历史", "政治", "地理"]
                 _head = ft.Text("🖨 错题卡排版", size=20, weight=ft.FontWeight.W_700, color="#E8EBF5")
+                _sub = ft.Text("一页一页来：空白页 → 下面选未归档的题加进来 → 打印本页（自动存档）→ 按页码重打",
+                               size=12, color=C_TEXT2)
                 _info = ft.Text("", size=12, color=C_TEXT2)
-                _prev = ft.Container(expand=True, height=380, bgcolor="#FFFFFF", border_radius=8,
+                _prev = ft.Container(height=360, bgcolor="#FFFFFF", border_radius=8,
                                      alignment=ft.alignment.center,
-                                     content=ft.Text("正在排版…", color="#666"))
-                _pp = ft.Dropdown(label="每页题数", width=150, dense=True,
-                                  options=[ft.dropdown.Option("1", "1 题"),
-                                           ft.dropdown.Option("2", "2 题"),
-                                           ft.dropdown.Option("3", "3 题"),
-                                           ft.dropdown.Option("4", "4 题"),
-                                           ft.dropdown.Option("6", "6 题")],
-                                  value="6")
-                _dr = ft.Dropdown(label="范围", width=150, dense=True,
-                                  options=[ft.dropdown.Option("", "全部"),
-                                           ft.dropdown.Option("unprinted", "未打印"),
-                                           ft.dropdown.Option("7", "最近7天"),
-                                           ft.dropdown.Option("30", "最近30天")],
-                                  value="unprinted")
-                _bk = ft.Switch(label="演算留白", value=False)
-                _md = ft.Dropdown(label="版本", width=170, dense=True,
-                                  options=[ft.dropdown.Option("remind", "提醒卡"),
-                                           ft.dropdown.Option("question", "题目版"),
-                                           ft.dropdown.Option("answer", "答案版"),
-                                           ft.dropdown.Option("both", "两份")],
-                                  value="remind")
-                _subj = ft.Dropdown(label="学科", width=130, dense=True,
-                                    options=[ft.dropdown.Option(x) for x in
-                                             ["全部", "数学", "语文", "英语", "物理", "化学",
-                                              "生物", "历史", "政治", "地理"]],
-                                    value=(subject or "全部"))
-                _bind = ft.Dropdown(label="装订边", width=130, dense=True,
+                                     content=ft.Text("空白页 · 从下面选错题加入本页", color="#888", size=14))
+                _md = ft.Dropdown(label="版本", width=120, dense=True,
+                                  options=[ft.dropdown.Option("answer", "完整版"),
+                                           ft.dropdown.Option("remind", "提醒卡")],
+                                  value="answer")
+                _bind = ft.Dropdown(label="装订边", width=105, dense=True,
                                     options=[ft.dropdown.Option("0", "不留"),
                                              ft.dropdown.Option("10", "10mm"),
                                              ft.dropdown.Option("25", "25mm")],
                                     value="25")
-                _ink = ft.Switch(label="省墨（纯黑/无底纹）", value=True)
-                _img = ft.Switch(label="印题图（照片转黑白）", value=False)
-                _lookup = ft.TextField(label="按编号查（如 001）", width=170, dense=True)
-                _lookup_txt = ft.Text("", size=12, color=C_TEXT2)
-                _busy = {"v": False}
-                _custom = ft.Switch(label="自定义排版（选哪些题、每道大小、排序）", value=False)
-                _custom_list = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO)
-                _custom_box = ft.Container(content=_custom_list, visible=False, height=240,
-                                           border=ft.border.all(1, "#2B3048"),
-                                           border_radius=10, padding=8)
-                st["cfg"] = {}       # event_id -> {"on": bool, "h": 1..6}
-                st["drag"] = {}      # 拖动累加器
-                st["order"] = []     # 当前显示顺序（event_id 列表）
+                _ink = ft.Switch(label="省墨", value=True)
+                _img = ft.Switch(label="印题图", value=False)
+                _subj = ft.Dropdown(label="学科", width=105, dense=True,
+                                    options=[ft.dropdown.Option(x) for x in _S],
+                                    value=(subject if subject in _S else "全部"))
+                _search = ft.TextField(label="搜题", hint_text="题干 / 错因 / 题号", dense=True, expand=True)
+                _pgfind = ft.TextField(label="搜页码", hint_text="如 A01", dense=True, width=140)
+                _cur_col = ft.Column(spacing=4)
+                _pool_col = ft.Column(spacing=4, scroll=ft.ScrollMode.AUTO, height=280)
+                _arch_col = ft.Column(spacing=4, scroll=ft.ScrollMode.AUTO, height=180)
+                st = {"ids": [], "subj": "", "units": {}, "imgs": [], "busy": False, "view": None,
+                      "arch": [], "md_prev": "answer"}
 
-                def _collect():
-                    errs = load_jsonl(ERRORS_FILE)
-                    s = str(_subj.value or "全部")
-                    if s != "全部":
-                        errs = [e for e in errs if e.get("subject") == s]
-                    d = str(_dr.value or "").strip()
-                    if d == "unprinted":
-                        errs = [e for e in errs if not e.get("printed")]
-                    elif d.isdigit():
-                        cutoff = time.time() * 1000 - int(d) * 86400000
-                        errs = [e for e in errs if (e.get("timestamp") or 0) >= cutoff]
-                    errs = sorted(errs, key=lambda e: e.get("timestamp") or 0, reverse=True)
-                    return errs
+                def _errs():
+                    try:
+                        return load_jsonl(ERRORS_FILE)
+                    except BaseException:
+                        return []
 
-                _SIZES = [("small", "小（选择题）"), ("mid", "中（标准）"), ("big", "大（大题）")]
+                def _units_for(e):
+                    q = _err_title(e)
+                    qlen = len(q)
+                    extra = (len(str(e.get("mistake") or "")) + len(str(e.get("answer") or ""))
+                             + len(str(e.get("idea") or "")))
+                    has_img = bool(e.get("question_media") or e.get("original_media") or [])
+                    if _md.value == "remind":
+                        if has_img:
+                            return 3
+                        if qlen > 95:
+                            return 2
+                        return 1
+                    if has_img or extra > 130 or qlen > 130:
+                        return 3
+                    if extra > 30 or qlen > 55:
+                        return 2
+                    return 1
 
-                def _cfg_get(eid):
-                    c = st["cfg"].get(eid)
-                    if c is None:
-                        c = {"on": True, "h": 2}
-                        st["cfg"][eid] = c
-                    return c
+                def _hay(e):
+                    parts = [str(e.get("no") or ""), str(e.get("subject") or ""), _err_title(e),
+                             str(e.get("mistake") or ""), str(e.get("idea") or ""), str(e.get("answer") or "")]
+                    return " ".join(parts).lower()
 
-                def _custom_items():
-                    errs = _collect()
-                    by_id = {str(e.get("event_id") or ""): e for e in errs}
-                    # 补全新出现的题（追加到末尾）
-                    for eid in by_id:
-                        if eid not in st["order"]:
-                            st["order"].append(eid)
-                    # 清理已不在范围内的 id
-                    st["order"] = [eid for eid in st["order"] if eid in by_id]
-                    out = []
-                    for eid in st["order"]:
-                        c = _cfg_get(eid)
-                        if c.get("on"):
-                            out.append({"err": by_id[eid], "units": int(c.get("h", 2))})
-                    return out
+                def _draft_code():
+                    s = st["subj"] or ""
+                    if not s:
+                        return ""
+                    try:
+                        return _pg_code(s, _pg_next_no(s, _pg_load()))
+                    except BaseException:
+                        return ""
 
-                def _rebuild_custom_list():
-                    errs = _collect()
-                    by_id = {str(e.get("event_id") or ""): e for e in errs}
-                    for eid in by_id:
-                        if eid not in st["order"]:
-                            st["order"].append(eid)
-                    st["order"] = [eid for eid in st["order"] if eid in by_id]
-                    rows = []
-                    for i, eid in enumerate(st["order"]):
-                        e = by_id[eid]
-                        c = _cfg_get(eid)
-                        cb = ft.Checkbox(value=bool(c.get("on")), label="")
-                        hval = int(c.get("h", 2))
-                        htxt = ft.Text(str(hval), size=13, color="#7AA2F7", width=18,
-                                       text_align=ft.TextAlign.CENTER)
-                        no = e.get("no")
-                        title = _err_title(e)[:26].replace("\n", " ")
-                        lab = ft.Text(f"{str(no or '?').zfill(3)} {title}",
-                                      size=12, color=C_TEXT, expand=True)
-
-                        def _mk_cb(_cb, _eid):
-                            def f(ev):
-                                _cfg_get(_eid)["on"] = _cb.value
-                                _regen()
-                            return f
-
-                        def _mk_h(_eid, _delta):
-                            def f(ev):
-                                c2 = _cfg_get(_eid)
-                                c2["h"] = max(1, min(6, int(c2.get("h", 2)) + _delta))
-                                _rebuild_custom_list()
-                                _regen()
-                            return f
-
-                        def _mk_move(_i, _delta):
-                            def f(ev):
-                                j = _i + _delta
-                                if 0 <= j < len(st["order"]):
-                                    st["order"][_i], st["order"][j] = st["order"][j], st["order"][_i]
-                                    _rebuild_custom_list()
-                                    _regen()
-                            return f
-
-                        def _mk_drag(_eid, _htxt):
-                            def f(ev):
-                                acc = st["drag"].get(_eid, 0) + (getattr(ev, "delta_y", 0) or 0)
-                                if abs(acc) >= 16:
-                                    c2 = _cfg_get(_eid)
-                                    c2["h"] = max(1, min(6, int(c2.get("h", 2)) + (1 if acc > 0 else -1)))
-                                    _htxt.value = str(c2["h"])
-                                    st["drag"][_eid] = 0
-                                    _regen()
-                                else:
-                                    st["drag"][_eid] = acc
-                            return f
-
-                        cb.on_change = _mk_cb(cb, eid)
-                        drag = ft.GestureDetector(
-                            content=ft.Container(
-                                content=ft.Text("⇕ 拖", size=11, color="#7AA2F7"),
-                                bgcolor="#1B2030", border_radius=6, height=24, width=44,
-                                alignment=ft.alignment.center),
-                            on_pan_update=_mk_drag(eid, htxt))
-                        up = ft.IconButton(ft.Icons.ARROW_UPWARD, icon_size=16,
-                                           on_click=_mk_move(i, -1), width=32)
-                        dn = ft.IconButton(ft.Icons.ARROW_DOWNWARD, icon_size=16,
-                                           on_click=_mk_move(i, 1), width=32)
-                        printed = bool(e.get("printed"))
-                        pbtn = ft.IconButton(
-                            icon=ft.Icons.TASK_ALT if printed else ft.Icons.RADIO_BUTTON_UNCHECKED,
-                            icon_color="#9ECE6A" if printed else "#565F82",
-                            icon_size=18, width=30,
-                            tooltip="已打印（点按切换）" if printed else "未打印（点按切换）",
-                            on_click=lambda ev, _eid=eid: _toggle_printed(_eid))
-                        rows.append(ft.Row([cb, lab, htxt, drag, up, dn, pbtn], spacing=2,
-                                           vertical_alignment=ft.CrossAxisAlignment.CENTER))
-                    _custom_list.controls = rows if rows else [ft.Text("当前范围内没有错题", color=C_TEXT2)]
-                    page.update()
-
-                def _refresh(keep_idx=False):
-                    if _render_error_pages is None:
-                        _prev.content = ft.Text("缺少 Pillow，无法排版", color="#C33")
+                def _render_info():
+                    try:
+                        if st["view"]:
+                            rec = _pg_find(st["view"]) or {}
+                            _info.value = (f"查看 {st['view']} · {rec.get('subject', '')} · {rec.get('count', 0)} 题 · "
+                                           f"已打印 {rec.get('printed', 0)} 次 · 最近 {rec.get('last_printed', '—')}")
+                        elif st["ids"]:
+                            used = sum(int(st["units"].get(i, 1)) for i in st["ids"])
+                            _info.value = (f"当前页 {_draft_code()} · 草稿（未打印） · 本页 {len(st['ids'])} 题 · 已用 {used}/6 格")
+                        else:
+                            _info.value = "当前页：空白页（还没有题）"
                         page.update()
-                        return
-                    errs = _collect()
-                    st["errs"] = errs
-                    st["mode"] = _md.value or "question"
-                    _mode = "question" if st["mode"] == "both" else st["mode"]
-                    if _mode == "remind":
-                        st["pages"] = _render_error_pages(errs, mode="remind",
-                                                          bind_left_mm=int(_bind.value or 0),
-                                                          ink_saver=bool(_ink.value),
-                                                          use_images=bool(_img.value))
-                        _show()
-                        return
-                    if bool(_custom.value):
-                        _bm2 = int(_bind.value or 0)
-                        st["pages"] = _render_custom_pages(
-                            _custom_items(), mode=_mode, bind_left_mm=_bm2,
-                            ink_saver=bool(_ink.value), use_images=bool(_img.value),
-                            data_dir=DATA_DIR)
-                        if not keep_idx:
-                            st["idx"] = 0
-                        st["idx"] = max(0, min(st["idx"], len(st["pages"]) - 1))
-                        _show()
-                        return
-                    _bm = int(_bind.value or 0)
-                    st["pages"] = _render_grid_pages(errs, per_page=int(_pp.value or 6),
-                                                     blank=bool(_bk.value), mode=_mode,
-                                                     bind_left_mm=_bm,
-                                                     ink_saver=bool(_ink.value),
-                                                     use_images=bool(_img.value),
-                                                     data_dir=DATA_DIR)
-                    if not keep_idx:
-                        st["idx"] = 0
-                    st["idx"] = max(0, min(st["idx"], len(st["pages"]) - 1))
-                    _show()
+                    except BaseException:
+                        pass
 
-                def _show():
-                    if not st["pages"]:
-                        return
-                    im = st["pages"][st["idx"]]
+                def _show_im(im):
                     im2 = im.resize((im.width // 3, im.height // 3))
                     buf = io.BytesIO()
                     im2.save(buf, format="PNG", optimize=True)
                     _prev.content = ft.Image(src_base64=_b64.b64encode(buf.getvalue()).decode("ascii"),
                                              fit=ft.ImageFit.CONTAIN)
-                    _un = sum(1 for it in (st.get("errs") or []) if not it.get("printed"))
-                    _info.value = (f"第 {st['idx'] + 1} / {len(st['pages'])} 页 · "
-                                   f"{im.width}×{im.height}px（A4 300dpi） · 本批 {len(st.get('errs') or [])} 道（未打印 {_un}）")
-                    page.update()
+                    try:
+                        page.update()
+                    except BaseException:
+                        pass
 
                 def _regen(e=None):
-                    if _busy["v"]:
+                    if st["busy"]:
                         return
-                    _busy["v"] = True
+                    if st["view"]:
+                        code = st["view"]
+                        snap = os.path.join(DATA_DIR, "pages", code + ".png")
+                        try:
+                            if _PILImage is not None and os.path.exists(snap):
+                                _show_im(_PILImage.open(snap).convert("RGB"))
+                            else:
+                                _prev.content = ft.Text("找不到这一页的快照", color="#C33")
+                                page.update()
+                        except BaseException:
+                            _prev.content = ft.Text("找不到这一页的快照", color="#C33")
+                            page.update()
+                        _render_info()
+                        return
+                    if not st["ids"]:
+                        st["imgs"] = []
+                        _prev.content = ft.Text("空白页 · 从下面选错题加入本页", color="#888", size=14)
+                        try:
+                            page.update()
+                        except BaseException:
+                            pass
+                        _render_info()
+                        return
+                    if _render_custom_pages is None:
+                        _prev.content = ft.Text("缺少 Pillow，无法排版", color="#C33")
+                        page.update()
+                        return
+                    st["busy"] = True
+                    _prev.content = ft.Text("正在排版…", color="#666", size=14)
                     try:
-                        _n = len(_custom_items()) if bool(_custom.value) else len(_collect())
+                        page.update()
                     except BaseException:
-                        _n = 0
-                    _prev.content = ft.Text(f"正在排版…（共 {_n} 道题）", color="#666")
-                    page.update()
+                        pass
+                    items = []
+                    by = {str(e.get("event_id") or ""): e for e in _errs()}
+                    for eid in list(st["ids"]):
+                        e = by.get(eid)
+                        if e:
+                            items.append({"err": e, "units": int(st["units"].get(eid, 1))})
+                    mode = "remind" if _md.value == "remind" else "answer"
 
                     def _job():
                         try:
-                            _refresh()
+                            ims = _render_custom_pages(items, mode=mode, bind_left_mm=int(_bind.value or 0),
+                                                       ink_saver=bool(_ink.value), use_images=bool(_img.value),
+                                                       data_dir=DATA_DIR)
+                            st["imgs"] = ims or []
+                            if st["imgs"]:
+                                _show_im(st["imgs"][0])
                         except Exception as ex:
-                            _prev.content = ft.Text(f"排版失败：{str(ex)[:60]}", color="#C33")
-                            page.update()
+                            _prev.content = ft.Text("排版失败：" + str(ex)[:80], color="#C33")
+                            try:
+                                page.update()
+                            except BaseException:
+                                pass
                         finally:
-                            _busy["v"] = False
+                            st["busy"] = False
+                            _render_info()
 
                     threading.Thread(target=_job, daemon=True).start()
 
-                def _nav(delta):
-                    if not st["pages"]:
+                def _rebuild_cur():
+                    rows = []
+                    by = {str(e.get("event_id") or ""): e for e in _errs()}
+                    for eid in list(st["ids"]):
+                        e = by.get(eid)
+                        if not e:
+                            continue
+                        no = e.get("no")
+                        title = _err_title(e)[:24].replace("\n", " ")
+                        rows.append(ft.Row([
+                            ft.Text(f"{str(no or '?').zfill(3)} {title}", size=12, color=C_TEXT, expand=True,
+                                    max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                            ft.IconButton(ft.Icons.ARROW_UPWARD, icon_size=16, width=34, tooltip="上移",
+                                          on_click=(lambda ev, _e=eid: _move(_e, -1))),
+                            ft.IconButton(ft.Icons.ARROW_DOWNWARD, icon_size=16, width=34, tooltip="下移",
+                                          on_click=(lambda ev, _e=eid: _move(_e, 1))),
+                            ft.IconButton(ft.Icons.CLOSE, icon_size=16, width=34, tooltip="移除",
+                                          on_click=(lambda ev, _e=eid: _remove(_e))),
+                        ], spacing=2, vertical_alignment=ft.CrossAxisAlignment.CENTER))
+                    _cur_col.controls = rows if rows else [ft.Text("本页还没有题", size=12, color=C_TEXT2)]
+                    try:
+                        page.update()
+                    except BaseException:
+                        pass
+
+                def _pool_list():
+                    _cur = set(st["ids"])
+                    errs = [e for e in _errs() if not e.get("page_code") and str(e.get("event_id") or "") not in _cur]
+                    s = str(_subj.value or "全部")
+                    if s == "全部" and st["subj"]:
+                        s = st["subj"]
+                    if s != "全部":
+                        errs = [e for e in errs if (e.get("subject") or "未分类") == s]
+                    kw = (_search.value or "").strip().lower()
+                    if kw:
+                        errs = [e for e in errs if kw in _hay(e)]
+                    errs.sort(key=lambda e: e.get("timestamp") or 0, reverse=True)
+                    return errs
+
+                def _rebuild_pool():
+                    lst = _pool_list()
+                    rows = []
+                    for e in lst[:60]:
+                        eid = str(e.get("event_id") or "")
+                        no = e.get("no")
+                        title = _err_title(e)[:26].replace("\n", " ")
+                        rows.append(ft.Row([
+                            ft.Text(f"{str(no or '?').zfill(3)} {title}", size=12, color=C_TEXT, expand=True,
+                                    max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                            ft.IconButton(ft.Icons.ADD_CIRCLE_OUTLINE, icon_size=22, width=44,
+                                          icon_color="#7AA2F7", tooltip="加入本页",
+                                          on_click=(lambda ev, _e=eid: _add(_e))),
+                        ], spacing=2, vertical_alignment=ft.CrossAxisAlignment.CENTER))
+                    if not rows:
+                        msg = "没搜到" if (_search.value or "").strip() else "没有未归档的题了（都归档到页面存档里了）"
+                        rows = [ft.Text(msg, size=12, color=C_TEXT2)]
+                    elif len(lst) > 60:
+                        rows.append(ft.Text(f"还有 {len(lst) - 60} 道，搜一下缩小范围", size=11, color=C_TEXT2))
+                    _pool_col.controls = rows
+                    try:
+                        page.update()
+                    except BaseException:
+                        pass
+
+                def _rebuild_arch():
+                    kw = (_pgfind.value or "").strip().upper()
+                    src = list(st.get("arch") or [])
+                    if kw:
+                        src = [p for p in src if kw in (p.get("code") or "").upper()
+                               or kw in (p.get("subject") or "")]
+                    rows = []
+                    for p in src:
+                        code = p.get("code") or ""
+                        rows.append(ft.Row([
+                            ft.Text(f"{code} · {p.get('subject', '')} · {p.get('count', 0)} 题",
+                                    size=12, color=C_TEXT, expand=True, max_lines=1,
+                                    overflow=ft.TextOverflow.ELLIPSIS),
+                            ft.Text(f"已打印 {p.get('printed', 0)} 次", size=11, color=C_TEXT2),
+                            ft.TextButton("查看", on_click=(lambda ev, _c=code: _view(_c))),
+                            ft.TextButton("重打", on_click=(lambda ev, _c=code: _reprint(_c))),
+                        ], spacing=2, vertical_alignment=ft.CrossAxisAlignment.CENTER))
+                    if not rows:
+                        rows = [ft.Text("没找到这个页码" if kw else "还没有页面存档", size=12, color=C_TEXT2)]
+                    _arch_col.controls = rows
+                    try:
+                        page.update()
+                    except BaseException:
+                        pass
+
+                def _add(eid):
+                    if st["busy"] or st["view"]:
                         return
-                    st["idx"] = max(0, min(st["idx"] + delta, len(st["pages"]) - 1))
-                    _show()
+                    by = {str(e.get("event_id") or ""): e for e in _errs()}
+                    e = by.get(eid)
+                    if not e:
+                        show_toast("题不存在", "red")
+                        return
+                    if eid in st["ids"]:
+                        show_toast("这道题已经在本页了", "orange")
+                        return
+                    esub = (e.get("subject") or "未分类").strip() or "未分类"
+                    if st["ids"] and st["subj"] and esub != st["subj"]:
+                        show_toast(f"本页是「{st['subj']}」，不能混入「{esub}」; 先打印本页再开新页", "orange")
+                        return
+                    u = _units_for(e)
+                    used = sum(int(st["units"].get(i, 1)) for i in st["ids"])
+                    if used + u > 6:
+                        show_toast("本页已经放满了——先点「打印本页」，下一张自动开始", "orange")
+                        return
+                    st["ids"].append(eid)
+                    st["units"][eid] = u
+                    if not st["subj"]:
+                        st["subj"] = esub
+                    _rebuild_cur()
+                    _rebuild_pool()
+                    _regen()
 
-                def _mark_printed(items):
-                    """导出成功后，把这些错题标成已打印。"""
-                    try:
-                        ids = {str(it.get("event_id") or "") for it in (items or [])}
-                        if not ids:
-                            return
-                        data = load_jsonl(ERRORS_FILE)
-                        for it in data:
-                            if str(it.get("event_id") or "") in ids:
-                                it["printed"] = True
-                                it["printed_at"] = time.strftime("%Y-%m-%d %H:%M")
-                        save_jsonl(ERRORS_FILE, data)
-                    except BaseException as _be:
-                        _diag_log(_be, "mark_printed")
-
-                def _reset_printed(ev=None):
-                    try:
-                        data = load_jsonl(ERRORS_FILE)
-                        for it in data:
-                            it.pop("printed", None)
-                            it.pop("printed_at", None)
-                        save_jsonl(ERRORS_FILE, data)
-                        show_toast("已全部标为未打印", "green")
+                def _remove(eid):
+                    if st["busy"] or st["view"]:
+                        return
+                    if eid in st["ids"]:
+                        st["ids"].remove(eid)
+                        st["units"].pop(eid, None)
+                        if not st["ids"]:
+                            st["subj"] = ""
+                        _rebuild_cur()
+                        _rebuild_pool()
                         _regen()
-                    except BaseException as ex:
-                        show_toast(f"操作失败：{str(ex)[:40]}", "red")
+
+                def _move(eid, delta):
+                    if st["busy"] or st["view"]:
+                        return
+                    ids = st["ids"]
+                    if eid in ids:
+                        i = ids.index(eid)
+                        j = i + delta
+                        if 0 <= j < len(ids):
+                            ids[i], ids[j] = ids[j], ids[i]
+                            _rebuild_cur()
+                            _regen()
+
+                def _clear_draft(ev=None):
+                    if st["busy"] or st["view"] or not st["ids"]:
+                        return
+                    st["ids"] = []
+                    st["subj"] = ""
+                    st["units"] = {}
+                    st["imgs"] = []
+                    _rebuild_cur()
+                    _rebuild_pool()
+                    _regen()
+
+                def _view(code):
+                    if st["busy"]:
+                        return
+                    st["view"] = code
+                    _regen()
+
+                def _leave_view(ev=None):
+                    if st["busy"]:
+                        return
+                    st["view"] = None
+                    _regen()
 
                 def _write_export(raw_path, ext, data, default_name):
-                    """把 bytes 写到用户选的位置；自动建父目录，失败兜底到 APP 数据目录。
-                    返回实际写入的路径；全部失败抛异常。"""
                     raw = str(raw_path or "").strip()
                     if not raw:
                         raw = os.path.join(DATA_DIR, default_name + "." + ext)
-                    # 用户选的是目录 → 补文件名
                     if os.path.isdir(raw):
                         raw = os.path.join(raw, default_name + "." + ext)
-                    # 补扩展名
                     if not raw.lower().endswith("." + ext):
                         raw = raw + "." + ext
                     d = os.path.dirname(raw)
@@ -9378,222 +9491,170 @@ def main(page: ft.Page):
                             f.write(data)
                         return raw, False
                     except BaseException as _ex1:
-                        # 兜底：写到 APP 数据目录（一定可写），至少不丢数据
                         fb = os.path.join(DATA_DIR, default_name + "." + ext)
                         with open(fb, "wb") as f:
                             f.write(data)
                         _diag_log(_ex1, "write_export_fallback")
                         return fb, True
 
+                def _ask_print(ev=None):
+                    if st["busy"] or st["view"]:
+                        return
+                    if not st["ids"] or not st.get("imgs"):
+                        show_toast("本页还是空的，先从下面加题", "orange")
+                        return
+                    code = _draft_code() or "错题卡"
+                    _use_picker(page, _save_pdf).save_file(
+                        dialog_title="打印本页（保存 PDF）", file_name=(code + ".pdf"),
+                        file_type=ft.FilePickerFileType.CUSTOM, allowed_extensions=["pdf"])
+
                 def _save_pdf(e):
                     if not getattr(e, "path", ""):
                         return
                     try:
-                        _all = list(st["pages"])
-                        if st.get("mode") == "both":
-                            _all += _render_error_pages(st.get("errs") or [],
-                                                        per_page=int(_pp.value or 6),
-                                                        blank=False, mode="answer",
-                                                        bind_left_mm=int(_bind.value or 0),
-                                                        ink_saver=bool(_ink.value))
-                        _prev.content = ft.Text(f"正在生成 PDF…（共 {len(_all)} 页）", color="#666")
-                        page.update()
-
-                        def _pcb(i, n):
-                            try:
-                                _prev.content = ft.Text(f"正在生成 PDF：{i} / {n} 页", color="#666")
-                                page.update()
-                            except BaseException:
-                                pass
-
-                        _data = _pages_to_pdf(_all, progress_cb=_pcb)
-                        p, _fb = _write_export(e.path, "pdf", _data, "池鱼错题卡")
-                        _mark_printed(st.get("errs") or [])
-                        show_toast((f"✅ 已导出 PDF：{os.path.basename(p)}" if not _fb else f"⚠️ 已存到App目录：{p}"), "green" if not _fb else "orange")
+                        ims = list(st.get("imgs") or [])
+                        if not ims:
+                            return
+                        code = _draft_code()
+                        subj = st["subj"]
+                        ids = list(st["ids"])
+                        no = _pg_next_no(subj, _pg_load())
+                        data = _pages_to_pdf(ims)
+                        p, fb = _write_export(e.path, "pdf", data, code or "错题卡")
+                        try:
+                            os.makedirs(os.path.join(DATA_DIR, "pages"), exist_ok=True)
+                            buf = io.BytesIO()
+                            ims[0].save(buf, format="PNG")
+                            with open(os.path.join(DATA_DIR, "pages", code + ".png"), "wb") as f:
+                                f.write(buf.getvalue())
+                            with open(os.path.join(DATA_DIR, "pages", code + ".pdf"), "wb") as f:
+                                f.write(data)
+                        except BaseException as _be:
+                            _diag_log(_be, "pg_snapshot")
+                        now = time.strftime("%Y-%m-%d %H:%M")
+                        rec = {"code": code, "subject": subj, "letter": _pg_letter(subj), "no": no,
+                               "ids": ids, "count": len(ids), "created": now, "printed": 1,
+                               "last_printed": now, "prints": [now]}
+                        pages = [x for x in _pg_load() if x.get("code") != code]
+                        pages.append(rec)
+                        _pg_save(pages)
+                        all_e = _errs()
+                        idset = set(ids)
+                        for it in all_e:
+                            if str(it.get("event_id") or "") in idset:
+                                it["page_code"] = code
+                                it["printed"] = True
+                                it["printed_at"] = now
+                        save_jsonl(ERRORS_FILE, all_e)
+                        show_toast(f"✅ 已打印并存档 {code}（{len(ids)} 题）", "green")
+                        st["ids"] = []
+                        st["subj"] = ""
+                        st["units"] = {}
+                        st["imgs"] = []
+                        st["arch"] = _pg_load()
+                        _rebuild_cur()
+                        _rebuild_pool()
+                        _rebuild_arch()
+                        _regen()
                     except Exception as ex:
-                        show_toast(f"导出失败：{type(ex).__name__} {str(ex)[:60]}", "red")
+                        show_toast("打印失败：" + str(ex)[:60], "red")
 
-                def _save_rtf(e):
+                def _reprint(code):
+                    if st["busy"]:
+                        return
+                    _use_picker(page, lambda ev: _do_reprint(ev, code)).save_file(
+                        dialog_title="重打 " + code, file_name=(code + "_重打.pdf"),
+                        file_type=ft.FilePickerFileType.CUSTOM, allowed_extensions=["pdf"])
+
+                def _do_reprint(e, code):
                     if not getattr(e, "path", ""):
                         return
                     try:
-                        _m = st.get("mode") or "remind"
-                        if _m == "both":
-                            _m = "question"
-                        data = _errors_to_rtf(st.get("errs") or _collect(),
-                                              with_answer=(st.get("mode") == "answer"),
-                                              bind_left_mm=int(_bind.value or 0),
-                                              mode=_m,
-                                              blank_lines=(8 if _m == "question" else 0),
-                                              subtitle=(_subj.value or "") + " · 共 %d 道" % len(st.get("errs") or _collect()))
-                        p3, _fb = _write_export(e.path, "rtf", data, "错题卡")
-                        _mark_printed(st.get("errs") or _collect())
-                        show_toast((f"✅ 已导出 Word：{os.path.basename(p3)}" if not _fb else f"⚠️ 已存到App目录：{p3}"), "green" if not _fb else "orange")
+                        png = os.path.join(DATA_DIR, "pages", code + ".png")
+                        pdf = os.path.join(DATA_DIR, "pages", code + ".pdf")
+                        if os.path.exists(pdf):
+                            with open(pdf, "rb") as f:
+                                data = f.read()
+                        elif os.path.exists(png) and _PILImage is not None:
+                            data = _pages_to_pdf([_PILImage.open(png).convert("RGB")])
+                        else:
+                            show_toast("找不到 " + code + " 的快照", "red")
+                            return
+                        p, fb = _write_export(e.path, "pdf", data, code + "_重打")
+                        now = time.strftime("%Y-%m-%d %H:%M")
+                        pages = _pg_load()
+                        for it in pages:
+                            if it.get("code") == code:
+                                it["printed"] = int(it.get("printed") or 0) + 1
+                                it["last_printed"] = now
+                                pr = list(it.get("prints") or [])
+                                pr.append(now)
+                                it["prints"] = pr[-50:]
+                        _pg_save(pages)
+                        st["arch"] = _pg_load()
+                        _rebuild_arch()
+                        _render_info()
+                        show_toast(f"✅ 已重打 {code}", "green")
                     except Exception as ex:
-                        show_toast(f"导出失败：{type(ex).__name__} {str(ex)[:60]}", "red")
+                        show_toast("重打失败：" + str(ex)[:60], "red")
 
-                def _save_png(e):
-                    if not getattr(e, "path", "") or not st["pages"]:
-                        return
-                    try:
-                        import io as _io
-                        _buf = _io.BytesIO()
-                        st["pages"][st["idx"]].save(_buf, format="PNG")
-                        p, _fb = _write_export(e.path, "png", _buf.getvalue(), "错题卡_第%d页" % (st["idx"] + 1))
-                        show_toast(f"✅ 已导出第 {st['idx'] + 1} 页：{os.path.basename(p)}", "green")
-                    except Exception as ex:
-                        show_toast(f"导出失败：{type(ex).__name__} {str(ex)[:60]}", "red")
+                def _on_search(ev=None):
+                    _rebuild_pool()
 
-                for w in (_pp, _dr, _md, _subj, _bind):
-                    w.on_change = _regen
-                _bk.on_change = _regen
+                def _on_subj(ev=None):
+                    _rebuild_pool()
+
+                def _on_pgfind(ev=None):
+                    _rebuild_arch()
+
+                def _on_mode(ev=None):
+                    if st["ids"]:
+                        old_u = dict(st["units"])
+                        by = {str(e.get("event_id") or ""): e for e in _errs()}
+                        nu = {i: _units_for(by.get(i) or {}) for i in st["ids"]}
+                        if sum(nu.values()) > 6:
+                            _md.value = st.get("md_prev") or "answer"
+                            show_toast("切到这个版本放不下了，先移出几题", "orange")
+                        else:
+                            st["units"] = nu
+                    st["md_prev"] = _md.value
+                    _regen()
+
+                _search.on_change = _on_search
+                _subj.on_change = _on_subj
+                _pgfind.on_change = _on_pgfind
+                _md.on_change = _on_mode
+                _bind.on_change = _regen
                 _ink.on_change = _regen
                 _img.on_change = _regen
 
-                def _on_custom(e):
-                    _custom_box.visible = bool(_custom.value)
-                    if _custom.value:
-                        _rebuild_custom_list()
-                    _regen()
-
-                _custom.on_change = _on_custom
-
-                def _estimate_units(e, mode):
-                    q = _err_title(e)
-                    qlen = len(q)
-                    extra = (len(str(e.get("mistake") or "")) + len(str(e.get("answer") or ""))
-                             + len(str(e.get("idea") or "")))
-                    media = e.get("question_media") or e.get("original_media") or []
-                    has_img = bool(media)
-                    if mode == "answer" or extra > 30:
-                        if has_img or extra > 110 or qlen > 130:
-                            return 3
-                        if extra > 30 or qlen > 55:
-                            return 2
-                        return 1
-                    if has_img:
-                        return 3
-                    if qlen > 95:
-                        return 2
-                    return 1
-
-                def _auto_layout(e=None):
-                    _mode = "question" if (_md.value == "both") else (_md.value or "question")
-                    if _mode == "remind":
-                        show_toast("提醒卡固定 8 道/页，不用排版，直接导出即可", "orange")
-                        return
-                    errs = [x for x in load_jsonl(ERRORS_FILE) if not x.get("printed")]
-                    if not errs:
-                        show_toast("没有未打印的错题", "orange")
-                        return
-                    errs = sorted(errs, key=lambda x: x.get("timestamp") or 0, reverse=True)
-                    items = [{"err": x, "units": _estimate_units(x, _mode)} for x in errs]
-                    cap = 6
-                    pages, cur, cur_units = [], [], 0
-                    for it in items:
-                        u = it["units"]
-                        if cur_units + u > cap:
-                            pages.append(cur)
-                            cur, cur_units = [], 0
-                        cur.append(it)
-                        cur_units += u
-                    if cur_units == cap:
-                        pages.append(cur)
-                    kept_ids = set()
-                    for pg in pages:
-                        for it in pg:
-                            kept_ids.add(str(it["err"].get("event_id") or ""))
-                    st["order"] = [str(x.get("event_id") or "") for x in errs]
-                    for x in errs:
-                        eid = str(x.get("event_id") or "")
-                        c = _cfg_get(eid)
-                        c["on"] = eid in kept_ids
-                        c["h"] = _estimate_units(x, _mode)
-                    _custom.value = True
-                    _custom_box.visible = True
-                    _rebuild_custom_list()
-                    _regen()
-                    dropped = len(errs) - len(kept_ids)
-                    msg = f"已排版 {len(kept_ids)} 道（满 {len(pages)} 页）"
-                    if dropped:
-                        msg += f"，不足一页的 {dropped} 道留到下批"
-                    show_toast(msg, "green")
-
-                def _toggle_printed(eid):
-                    data = load_jsonl(ERRORS_FILE)
-                    for it in data:
-                        if str(it.get("event_id") or "") == eid:
-                            it["printed"] = not bool(it.get("printed"))
-                            if it["printed"]:
-                                it["printed_at"] = time.strftime("%Y-%m-%d %H:%M")
-                            else:
-                                it.pop("printed_at", None)
-                            break
-                    save_jsonl(ERRORS_FILE, data)
-                    _rebuild_custom_list()
-                    _regen()
-
-                def _do_lookup(e=None):
-                    q = (_lookup.value or "").strip()
-                    if not q.isdigit():
-                        _lookup_txt.value = ""
-                        page.update()
-                        return
-                    want = int(q)
-                    errs = st.get("errs") or _collect()
-                    hit = None
-                    for e2 in errs:
-                        v = e2.get("no")
-                        if str(v or "").isdigit() and int(v) == want:
-                            hit = e2
-                            break
-                    if hit is None and 0 < want <= len(errs) and all(
-                            not str(x.get("no") or "").isdigit() for x in errs):
-                        hit = errs[want - 1]
-                    if hit is not None:
-                        _lookup_txt.value = (f"{want:03d} → " + _err_title(hit)[:60])
-                    else:
-                        _lookup_txt.value = f"当前范围内没有 {want:03d} 号"
-                    page.update()
-
-                _lookup.on_submit = _do_lookup
+                st["arch"] = _pg_load()
+                _rebuild_cur()
+                _rebuild_pool()
+                _rebuild_arch()
+                _regen()
 
                 return ft.Column([
-                    _head,
-                    ft.Text("排好后导出 PDF，直接发给打印机 App 即可", size=12, color=C_TEXT2),
-                    ft.Row([_subj, _md, _pp, _dr, _bk], spacing=10, wrap=True),
-                    ft.Row([_bind, _ink, _img,
-                            ft.TextButton("↺ 全部标为未打印", on_click=_reset_printed)],
-                           spacing=10, wrap=True),
-                    ft.Row([_custom,
-                            ft.ElevatedButton("⚡ 一键排版", icon=ft.Icons.AUTO_AWESOME,
-                                              on_click=_auto_layout)],
-                           spacing=10, wrap=True),
-                    _custom_box,
-                    ft.Row([_lookup, _lookup_txt], spacing=10, wrap=True),
-                    _info,
+                    _head, _sub,
+                    ft.Row([_md, _bind, _ink, _img], spacing=10, wrap=True),
                     ft.Row([
-                        ft.IconButton(ft.Icons.CHEVRON_LEFT, on_click=lambda e: _nav(-1)),
-                        ft.IconButton(ft.Icons.CHEVRON_RIGHT, on_click=lambda e: _nav(1)),
-                        ft.ElevatedButton("📝 导出 Word（推荐）", icon=ft.Icons.DESCRIPTION,
-                                          bgcolor="#9ECE6A", color="#0B0D14",
-                                          on_click=lambda e: _use_picker(page, _save_rtf).save_file(
-                                              dialog_title="保存 Word 文件", file_name="错题卡.rtf",
-                                              file_type=ft.FilePickerFileType.CUSTOM,
-                                              allowed_extensions=["rtf"])),
-                        ft.ElevatedButton("📄 导出 PDF", icon=ft.Icons.PICTURE_AS_PDF,
-                                          on_click=lambda e: _use_picker(page, _save_pdf).save_file(
-                                              dialog_title="保存错题卡", file_name="池鱼错题卡.pdf",
-                                              file_type=ft.FilePickerFileType.CUSTOM,
-                                              allowed_extensions=["pdf"])),
-                        ft.ElevatedButton("🖼 导出本页 PNG", icon=ft.Icons.IMAGE,
-                                          on_click=lambda e: _use_picker(page, _save_png).save_file(
-                                              dialog_title="保存图片", file_name="错题卡.png",
-                                              file_type=ft.FilePickerFileType.CUSTOM,
-                                              allowed_extensions=["png"])),
-                    ], spacing=8, wrap=True),
-                    ft.Container(content=_prev, height=440, bgcolor="#FFFFFF", border_radius=8),
-                ], spacing=10, expand=True, scroll=ft.ScrollMode.AUTO)
+                        _info,
+                        ft.ElevatedButton("🖨 打印本页", icon=ft.Icons.PRINT, on_click=_ask_print),
+                        ft.TextButton("清空本页", on_click=_clear_draft),
+                        ft.TextButton("↩ 返回当前页", on_click=_leave_view),
+                    ], spacing=8, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                    _prev,
+                    ft.Text("本页题目", size=14, weight=ft.FontWeight.W_600, color="#E8EBF5"),
+                    _cur_col,
+                    ft.Container(height=6),
+                    ft.Text("未归档错题（点 ＋ 加入本页）", size=14, weight=ft.FontWeight.W_600, color="#E8EBF5"),
+                    ft.Row([_subj, _search], spacing=8),
+                    _pool_col,
+                    ft.Container(height=6),
+                    ft.Text("页面存档（按页码重打）", size=14, weight=ft.FontWeight.W_600, color="#E8EBF5"),
+                    _pgfind,
+                    _arch_col,
+                ], spacing=8, expand=True, scroll=ft.ScrollMode.AUTO)
 
             def build_knowledge_page(subject):
                 """知识点 → 笔记全文 / 错题。追求好用、精准、信息完整，不做花哨动效。"""
