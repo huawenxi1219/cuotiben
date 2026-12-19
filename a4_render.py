@@ -276,7 +276,7 @@ def render_error_pages(errors, per_page=6, blank=False, mode="question",
         cy = top
         for e, no, _bh in chunk:
             # 编号 + 状态
-            d.text((left, cy), f"{no:03d}", font=fonts["no"], fill=(150, 40, 40))
+            d.text((left, cy), f"{e.get('subject') or ''}-{no:03d}", font=fonts["no"], fill=(150, 40, 40))
             meta = " ".join(str(v) for v in [e.get("subject") or "",
                                              e.get("status") or ""] if v)
             if meta:

@@ -9143,41 +9143,36 @@ def main(page: ft.Page):
                 open_function_page(subj, "错题卡排版")
 
             def build_cards_page(subject=None):
-                """页面制错题卡：空白页 → 从下面加未归档题 → 自动排满 → 打印并存档 → 按页码重打。"""
+                """页面制错题卡（手机端）：空白页 → 弹窗选错题 → 按内容自适应排版 → 打印并存档 → 按页码重打。"""
                 import base64 as _b64
                 try:
                     from PIL import Image as _PILImage
                 except BaseException:
                     _PILImage = None
 
-                _S = ["全部", "数学", "语文", "英语", "物理", "化学", "生物", "历史", "政治", "地理"]
                 _head = ft.Text("🖨 错题卡排版", size=20, weight=ft.FontWeight.W_700, color="#E8EBF5")
-                _sub = ft.Text("一页一页来：空白页 → 下面选未归档的题加进来 → 打印本页（自动存档）→ 按页码重打",
+                _sub = ft.Text("空白页 → 点「＋ 添加错题」→ 自动排好 → 打印本页（自动存档，可按页码重打）",
                                size=12, color=C_TEXT2)
                 _info = ft.Text("", size=12, color=C_TEXT2)
-                _prev = ft.Container(height=360, bgcolor="#FFFFFF", border_radius=8,
-                                     alignment=ft.alignment.center,
-                                     content=ft.Text("空白页 · 从下面选错题加入本页", color="#888", size=14))
-                _md = ft.Dropdown(label="版本", width=120, dense=True,
+                _prev = ft.Container(height=380, bgcolor="#FFFFFF", border_radius=12,
+                                     alignment=ft.alignment.center, clip_behavior=ft.ClipBehavior.HARD_EDGE,
+                                     content=ft.Text("空白页", color="#B0B6C4", size=14))
+                _md = ft.Dropdown(label="版本", width=118, dense=True, text_size=13,
                                   options=[ft.dropdown.Option("answer", "完整版"),
                                            ft.dropdown.Option("remind", "提醒卡")],
-                                  value="answer")
-                _bind = ft.Dropdown(label="装订边", width=105, dense=True,
+                                  value="answer", border_radius=12, bgcolor=C_SURF2,
+                                  border_color=C_LINE, color=C_TEXT)
+                _bind = ft.Dropdown(label="装订边", width=102, dense=True, text_size=13,
                                     options=[ft.dropdown.Option("0", "不留"),
                                              ft.dropdown.Option("10", "10mm"),
                                              ft.dropdown.Option("25", "25mm")],
-                                    value="25")
-                _ink = ft.Switch(label="省墨", value=True)
-                _img = ft.Switch(label="印题图", value=False)
-                _subj = ft.Dropdown(label="学科", width=105, dense=True,
-                                    options=[ft.dropdown.Option(x) for x in _S],
-                                    value=(subject if subject in _S else "全部"))
-                _search = ft.TextField(label="搜题", hint_text="题干 / 错因 / 题号", dense=True, expand=True)
-                _pgfind = ft.TextField(label="搜页码", hint_text="如 A01", dense=True, width=140)
+                                    value="25", border_radius=12, bgcolor=C_SURF2,
+                                    border_color=C_LINE, color=C_TEXT)
+                _ink = ft.Switch(label="省墨", value=True, label_position=ft.LabelPosition.RIGHT)
+                _img = ft.Switch(label="印题图", value=False, label_position=ft.LabelPosition.RIGHT)
                 _cur_col = ft.Column(spacing=4)
-                _pool_col = ft.Column(spacing=4, scroll=ft.ScrollMode.AUTO, height=280)
-                _arch_col = ft.Column(spacing=4, scroll=ft.ScrollMode.AUTO, height=180)
-                st = {"ids": [], "subj": "", "units": {}, "imgs": [], "busy": False, "view": None,
+                _arch_col = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO, height=200)
+                st = {"ids": [], "subj": "", "imgs": [], "busy": False, "view": None,
                       "arch": [], "md_prev": "answer"}
 
                 def _errs():
@@ -9185,24 +9180,6 @@ def main(page: ft.Page):
                         return load_jsonl(ERRORS_FILE)
                     except BaseException:
                         return []
-
-                def _units_for(e):
-                    q = _err_title(e)
-                    qlen = len(q)
-                    extra = (len(str(e.get("mistake") or "")) + len(str(e.get("answer") or ""))
-                             + len(str(e.get("idea") or "")))
-                    has_img = bool(e.get("question_media") or e.get("original_media") or [])
-                    if _md.value == "remind":
-                        if has_img:
-                            return 3
-                        if qlen > 95:
-                            return 2
-                        return 1
-                    if has_img or extra > 130 or qlen > 130:
-                        return 3
-                    if extra > 30 or qlen > 55:
-                        return 2
-                    return 1
 
                 def _hay(e):
                     parts = [str(e.get("no") or ""), str(e.get("subject") or ""), _err_title(e),
@@ -9218,6 +9195,20 @@ def main(page: ft.Page):
                     except BaseException:
                         return ""
 
+                def _rows_for(ids):
+                    by = {str(e.get("event_id") or ""): e for e in _errs()}
+                    return [by[i] for i in ids if i in by]
+
+                def _render_rows(rows):
+                    subj = st["subj"] or (rows[0].get("subject") if rows else "") or "未分类"
+                    code = _pg_code(subj, _pg_next_no(subj, _pg_load()))
+                    ims = _render_error_pages(rows, mode=("remind" if _md.value == "remind" else "answer"),
+                                               title=f"{subj} · {code}",
+                                               bind_left_mm=int(_bind.value or 0),
+                                               ink_saver=bool(_ink.value), use_images=bool(_img.value),
+                                               data_dir=DATA_DIR)
+                    return ims, subj, code
+
                 def _render_info():
                     try:
                         if st["view"]:
@@ -9225,8 +9216,7 @@ def main(page: ft.Page):
                             _info.value = (f"查看 {st['view']} · {rec.get('subject', '')} · {rec.get('count', 0)} 题 · "
                                            f"已打印 {rec.get('printed', 0)} 次 · 最近 {rec.get('last_printed', '—')}")
                         elif st["ids"]:
-                            used = sum(int(st["units"].get(i, 1)) for i in st["ids"])
-                            _info.value = (f"当前页 {_draft_code()} · 草稿（未打印） · 本页 {len(st['ids'])} 题 · 已用 {used}/6 格")
+                            _info.value = f"当前页 {_draft_code()} · 草稿（还没打印） · 本页 {len(st['ids'])} 题"
                         else:
                             _info.value = "当前页：空白页（还没有题）"
                         page.update()
@@ -9263,14 +9253,14 @@ def main(page: ft.Page):
                         return
                     if not st["ids"]:
                         st["imgs"] = []
-                        _prev.content = ft.Text("空白页 · 从下面选错题加入本页", color="#888", size=14)
+                        _prev.content = ft.Text("空白页", color="#B0B6C4", size=14)
                         try:
                             page.update()
                         except BaseException:
                             pass
                         _render_info()
                         return
-                    if _render_custom_pages is None:
+                    if _render_error_pages is None:
                         _prev.content = ft.Text("缺少 Pillow，无法排版", color="#C33")
                         page.update()
                         return
@@ -9280,19 +9270,14 @@ def main(page: ft.Page):
                         page.update()
                     except BaseException:
                         pass
-                    items = []
-                    by = {str(e.get("event_id") or ""): e for e in _errs()}
-                    for eid in list(st["ids"]):
-                        e = by.get(eid)
-                        if e:
-                            items.append({"err": e, "units": int(st["units"].get(eid, 1))})
+                    ids = list(st["ids"])
                     mode = "remind" if _md.value == "remind" else "answer"
 
                     def _job():
                         try:
-                            ims = _render_custom_pages(items, mode=mode, bind_left_mm=int(_bind.value or 0),
-                                                       ink_saver=bool(_ink.value), use_images=bool(_img.value),
-                                                       data_dir=DATA_DIR)
+                            rows = _rows_for(ids)
+                            st["subj"] = rows[0].get("subject") if rows else st["subj"]
+                            ims, subj, code = _render_rows(rows)
                             st["imgs"] = ims or []
                             if st["imgs"]:
                                 _show_im(st["imgs"][0])
@@ -9316,18 +9301,25 @@ def main(page: ft.Page):
                         if not e:
                             continue
                         no = e.get("no")
-                        title = _err_title(e)[:24].replace("\n", " ")
-                        rows.append(ft.Row([
-                            ft.Text(f"{str(no or '?').zfill(3)} {title}", size=12, color=C_TEXT, expand=True,
-                                    max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
-                            ft.IconButton(ft.Icons.ARROW_UPWARD, icon_size=16, width=34, tooltip="上移",
-                                          on_click=(lambda ev, _e=eid: _move(_e, -1))),
-                            ft.IconButton(ft.Icons.ARROW_DOWNWARD, icon_size=16, width=34, tooltip="下移",
-                                          on_click=(lambda ev, _e=eid: _move(_e, 1))),
-                            ft.IconButton(ft.Icons.CLOSE, icon_size=16, width=34, tooltip="移除",
-                                          on_click=(lambda ev, _e=eid: _remove(_e))),
-                        ], spacing=2, vertical_alignment=ft.CrossAxisAlignment.CENTER))
-                    _cur_col.controls = rows if rows else [ft.Text("本页还没有题", size=12, color=C_TEXT2)]
+                        subj = e.get("subject") or "未分类"
+                        title = _err_title(e)[:22].replace("\n", " ")
+                        rows.append(ft.Container(
+                            content=ft.Row([
+                                ft.Text(f"{subj}-{str(no or '?').zfill(3)}", size=11, color="#FF9E96",
+                                        weight=ft.FontWeight.W_600, width=74),
+                                ft.Text(title, size=12.5, color=C_TEXT, expand=True,
+                                        max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                                ft.IconButton(ft.Icons.ARROW_UPWARD, icon_size=16, width=34, tooltip="上移",
+                                              on_click=(lambda ev, _e=eid: _move(_e, -1))),
+                                ft.IconButton(ft.Icons.ARROW_DOWNWARD, icon_size=16, width=34, tooltip="下移",
+                                              on_click=(lambda ev, _e=eid: _move(_e, 1))),
+                                ft.IconButton(ft.Icons.CLOSE, icon_size=16, width=34, tooltip="移除",
+                                              on_click=(lambda ev, _e=eid: _remove(_e))),
+                            ], spacing=2, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                            bgcolor=C_SURF, border_radius=12, padding=ft.Padding(10, 2, 2, 2)))
+                    _cur_col.controls = rows if rows else [
+                        ft.Container(ft.Text("本页还没有题", size=12, color=C_TEXT2),
+                                     padding=ft.Padding(4, 6, 4, 6))]
                     try:
                         page.update()
                     except BaseException:
@@ -9335,67 +9327,68 @@ def main(page: ft.Page):
 
                 def _pool_list():
                     _cur = set(st["ids"])
-                    errs = [e for e in _errs() if not e.get("page_code") and str(e.get("event_id") or "") not in _cur]
-                    s = str(_subj.value or "全部")
-                    if s == "全部" and st["subj"]:
-                        s = st["subj"]
-                    if s != "全部":
-                        errs = [e for e in errs if (e.get("subject") or "未分类") == s]
-                    kw = (_search.value or "").strip().lower()
+                    errs = [e for e in _errs()
+                            if not e.get("page_code") and str(e.get("event_id") or "") not in _cur]
+                    if st["subj"]:
+                        errs = [e for e in errs if (e.get("subject") or "未分类") == st["subj"]]
+                    kw = (_pick_search.value or "").strip().lower()
                     if kw:
                         errs = [e for e in errs if kw in _hay(e)]
                     errs.sort(key=lambda e: e.get("timestamp") or 0, reverse=True)
                     return errs
 
-                def _rebuild_pool():
+                # ---------- 选错题弹窗 ----------
+                _pick_search = ft.TextField(hint_text="搜题干 / 错因 / 题号", dense=True, prefix_icon=ft.Icons.SEARCH,
+                                            border_radius=12, bgcolor=C_SURF2, border_color=C_LINE,
+                                            color=C_TEXT, text_size=14)
+                _pick_list = ft.ListView(spacing=8, expand=True)
+                _pick_title = ft.Text("选择错题", size=16, weight=ft.FontWeight.W_600, color=C_TEXT)
+
+                def _refresh_picker():
                     lst = _pool_list()
                     rows = []
-                    for e in lst[:60]:
+                    for e in lst[:80]:
                         eid = str(e.get("event_id") or "")
+                        subj = e.get("subject") or "未分类"
                         no = e.get("no")
-                        title = _err_title(e)[:26].replace("\n", " ")
-                        rows.append(ft.Row([
-                            ft.Text(f"{str(no or '?').zfill(3)} {title}", size=12, color=C_TEXT, expand=True,
-                                    max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
-                            ft.IconButton(ft.Icons.ADD_CIRCLE_OUTLINE, icon_size=22, width=44,
-                                          icon_color="#7AA2F7", tooltip="加入本页",
-                                          on_click=(lambda ev, _e=eid: _add(_e))),
-                        ], spacing=2, vertical_alignment=ft.CrossAxisAlignment.CENTER))
-                    if not rows:
-                        msg = "没搜到" if (_search.value or "").strip() else "没有未归档的题了（都归档到页面存档里了）"
-                        rows = [ft.Text(msg, size=12, color=C_TEXT2)]
-                    elif len(lst) > 60:
-                        rows.append(ft.Text(f"还有 {len(lst) - 60} 道，搜一下缩小范围", size=11, color=C_TEXT2))
-                    _pool_col.controls = rows
+                        title = _err_title(e)[:36].replace("\n", " ")
+                        rows.append(ft.Container(
+                            content=ft.Row([
+                                ft.Column([
+                                    ft.Text(f"{subj}-{str(no or '?').zfill(3)}", size=11, color="#FF9E96",
+                                            weight=ft.FontWeight.W_600),
+                                    ft.Text(title, size=13, color=C_TEXT, max_lines=2,
+                                            overflow=ft.TextOverflow.ELLIPSIS),
+                                ], spacing=2, expand=True),
+                                ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE, color=C_ACCENT, size=26),
+                            ], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                            bgcolor=C_SURF2, border_radius=12, padding=ft.Padding(12, 8, 10, 8),
+                            on_click=(lambda ev, _e=eid: _add(_e)), ink=True))
+                    _pick_title.value = f"选择错题（未归档 {len(lst)} 道）"
+                    _pick_list.controls = rows or [ft.Text(
+                        "没搜到" if (_pick_search.value or "").strip() else "没有未归档的错题了",
+                        size=12, color=C_TEXT2, text_align=ft.TextAlign.CENTER)]
                     try:
                         page.update()
                     except BaseException:
                         pass
 
-                def _rebuild_arch():
-                    kw = (_pgfind.value or "").strip().upper()
-                    src = list(st.get("arch") or [])
-                    if kw:
-                        src = [p for p in src if kw in (p.get("code") or "").upper()
-                               or kw in (p.get("subject") or "")]
-                    rows = []
-                    for p in src:
-                        code = p.get("code") or ""
-                        rows.append(ft.Row([
-                            ft.Text(f"{code} · {p.get('subject', '')} · {p.get('count', 0)} 题",
-                                    size=12, color=C_TEXT, expand=True, max_lines=1,
-                                    overflow=ft.TextOverflow.ELLIPSIS),
-                            ft.Text(f"已打印 {p.get('printed', 0)} 次", size=11, color=C_TEXT2),
-                            ft.TextButton("查看", on_click=(lambda ev, _c=code: _view(_c))),
-                            ft.TextButton("重打", on_click=(lambda ev, _c=code: _reprint(_c))),
-                        ], spacing=2, vertical_alignment=ft.CrossAxisAlignment.CENTER))
-                    if not rows:
-                        rows = [ft.Text("没找到这个页码" if kw else "还没有页面存档", size=12, color=C_TEXT2)]
-                    _arch_col.controls = rows
-                    try:
-                        page.update()
-                    except BaseException:
-                        pass
+                def _open_picker(ev=None):
+                    if st["busy"] or st["view"]:
+                        return
+                    _pick_search.value = ""
+                    _refresh_picker()
+                    dlg = ft.AlertDialog(
+                        modal=True, bgcolor=C_SURF,
+                        title=_pick_title,
+                        content=ft.Container(width=330, height=430,
+                                             content=ft.Column([_pick_search, _pick_list], spacing=8, expand=True)),
+                        actions=[ft.TextButton("完成", on_click=lambda e: page.close(dlg))],
+                    )
+                    page.open(dlg)
+                    page.update()
+
+                _pick_search.on_change = lambda e: _refresh_picker()
 
                 def _add(eid):
                     if st["busy"] or st["view"]:
@@ -9403,38 +9396,61 @@ def main(page: ft.Page):
                     by = {str(e.get("event_id") or ""): e for e in _errs()}
                     e = by.get(eid)
                     if not e:
-                        show_toast("题不存在", "red")
                         return
                     if eid in st["ids"]:
                         show_toast("这道题已经在本页了", "orange")
                         return
                     esub = (e.get("subject") or "未分类").strip() or "未分类"
                     if st["ids"] and st["subj"] and esub != st["subj"]:
-                        show_toast(f"本页是「{st['subj']}」，不能混入「{esub}」; 先打印本页再开新页", "orange")
+                        show_toast(f"本页是「{st['subj']}」，不能混入「{esub}」", "orange")
                         return
-                    u = _units_for(e)
-                    used = sum(int(st["units"].get(i, 1)) for i in st["ids"])
-                    if used + u > 6:
-                        show_toast("本页已经放满了——先点「打印本页」，下一张自动开始", "orange")
-                        return
-                    st["ids"].append(eid)
-                    st["units"][eid] = u
-                    if not st["subj"]:
-                        st["subj"] = esub
-                    _rebuild_cur()
-                    _rebuild_pool()
-                    _regen()
+                    st["busy"] = True
+                    _info.value = "正在排版…"
+                    try:
+                        page.update()
+                    except BaseException:
+                        pass
+                    cand = list(st["ids"]) + [eid]
+                    cand_subj = st["subj"] or esub
+                    prev_subj = st["subj"]
+
+                    def _job():
+                        try:
+                            rows = _rows_for(cand)
+                            st["subj"] = cand_subj
+                            ims, subj, code = _render_rows(rows)
+                            if len(ims) > 1:
+                                st["subj"] = prev_subj
+                                show_toast("这一页放不下了——先点「打印本页」，下一张自动开始", "orange")
+                                return
+                            st["ids"] = cand
+                            st["imgs"] = ims
+                            st["subj"] = cand_subj
+                            st["view"] = None
+                            _show_im(ims[0])
+                        except Exception as ex:
+                            show_toast("排版失败：" + str(ex)[:50], "red")
+                        finally:
+                            st["busy"] = False
+                            try:
+                                _render_info()
+                                _rebuild_cur()
+                                _refresh_picker()
+                                page.update()
+                            except BaseException:
+                                pass
+
+                    threading.Thread(target=_job, daemon=True).start()
 
                 def _remove(eid):
                     if st["busy"] or st["view"]:
                         return
                     if eid in st["ids"]:
                         st["ids"].remove(eid)
-                        st["units"].pop(eid, None)
                         if not st["ids"]:
                             st["subj"] = ""
                         _rebuild_cur()
-                        _rebuild_pool()
+                        _refresh_picker()
                         _regen()
 
                 def _move(eid, delta):
@@ -9454,10 +9470,9 @@ def main(page: ft.Page):
                         return
                     st["ids"] = []
                     st["subj"] = ""
-                    st["units"] = {}
                     st["imgs"] = []
                     _rebuild_cur()
-                    _rebuild_pool()
+                    _refresh_picker()
                     _regen()
 
                 def _view(code):
@@ -9501,7 +9516,7 @@ def main(page: ft.Page):
                     if st["busy"] or st["view"]:
                         return
                     if not st["ids"] or not st.get("imgs"):
-                        show_toast("本页还是空的，先从下面加题", "orange")
+                        show_toast("本页还是空的，先点「＋ 添加错题」", "orange")
                         return
                     code = _draft_code() or "错题卡"
                     _use_picker(page, _save_pdf).save_file(
@@ -9549,11 +9564,9 @@ def main(page: ft.Page):
                         show_toast(f"✅ 已打印并存档 {code}（{len(ids)} 题）", "green")
                         st["ids"] = []
                         st["subj"] = ""
-                        st["units"] = {}
                         st["imgs"] = []
                         st["arch"] = _pg_load()
                         _rebuild_cur()
-                        _rebuild_pool()
                         _rebuild_arch()
                         _regen()
                     except Exception as ex:
@@ -9598,60 +9611,73 @@ def main(page: ft.Page):
                     except Exception as ex:
                         show_toast("重打失败：" + str(ex)[:60], "red")
 
-                def _on_search(ev=None):
-                    _rebuild_pool()
+                def _rebuild_arch():
+                    kw = (_pgfind.value or "").strip().upper()
+                    src = list(st.get("arch") or [])
+                    if kw:
+                        src = [p for p in src if kw in (p.get("code") or "").upper()
+                               or kw in (p.get("subject") or "")]
+                    rows = []
+                    for p in src:
+                        code = p.get("code") or ""
+                        rows.append(ft.Container(
+                            content=ft.Column([
+                                ft.Row([
+                                    ft.Text(f"{code} · {p.get('subject', '')} · {p.get('count', 0)} 题",
+                                            size=13, color=C_TEXT, weight=ft.FontWeight.W_600, expand=True),
+                                    ft.Text(f"已打印 {p.get('printed', 0)} 次", size=11, color=C_TEXT2),
+                                ], vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                                ft.Text(f"最近 {p.get('last_printed', '—')}", size=11, color=C_TEXT2),
+                                ft.Row([
+                                    ft.TextButton("查看", on_click=(lambda ev, _c=code: _view(_c))),
+                                    ft.TextButton("重打", on_click=(lambda ev, _c=code: _reprint(_c))),
+                                ], spacing=2),
+                            ], spacing=0),
+                            bgcolor=C_SURF, border_radius=12, padding=ft.Padding(12, 6, 8, 2)))
+                    if not rows:
+                        rows = [ft.Text("没找到这个页码" if kw else "还没有页面存档", size=12, color=C_TEXT2)]
+                    _arch_col.controls = rows
+                    try:
+                        page.update()
+                    except BaseException:
+                        pass
 
-                def _on_subj(ev=None):
-                    _rebuild_pool()
+                _pgfind = ft.TextField(hint_text="搜页码，如 A01", dense=True, prefix_icon=ft.Icons.SEARCH,
+                                       border_radius=12, bgcolor=C_SURF2, border_color=C_LINE,
+                                       color=C_TEXT, text_size=14, width=220)
+                _pgfind.on_change = lambda e: _rebuild_arch()
 
-                def _on_pgfind(ev=None):
-                    _rebuild_arch()
-
-                def _on_mode(ev=None):
-                    if st["ids"]:
-                        old_u = dict(st["units"])
-                        by = {str(e.get("event_id") or ""): e for e in _errs()}
-                        nu = {i: _units_for(by.get(i) or {}) for i in st["ids"]}
-                        if sum(nu.values()) > 6:
-                            _md.value = st.get("md_prev") or "answer"
-                            show_toast("切到这个版本放不下了，先移出几题", "orange")
-                        else:
-                            st["units"] = nu
-                    st["md_prev"] = _md.value
-                    _regen()
-
-                _search.on_change = _on_search
-                _subj.on_change = _on_subj
-                _pgfind.on_change = _on_pgfind
-                _md.on_change = _on_mode
+                _md.on_change = _regen
                 _bind.on_change = _regen
                 _ink.on_change = _regen
                 _img.on_change = _regen
 
                 st["arch"] = _pg_load()
                 _rebuild_cur()
-                _rebuild_pool()
                 _rebuild_arch()
                 _regen()
 
                 return ft.Column([
                     _head, _sub,
-                    ft.Row([_md, _bind, _ink, _img], spacing=10, wrap=True),
+                    _prev,
                     ft.Row([
                         _info,
-                        ft.ElevatedButton("🖨 打印本页", icon=ft.Icons.PRINT, on_click=_ask_print),
+                    ], spacing=6, wrap=True),
+                    ft.Row([
+                        ft.ElevatedButton("＋ 添加错题", icon=ft.Icons.ADD, on_click=_open_picker,
+                                          bgcolor=C_ACCENT, color="#0B0D14",
+                                          style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=14))),
+                        ft.ElevatedButton("🖨 打印本页", icon=ft.Icons.PRINT, on_click=_ask_print,
+                                          style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=14))),
                         ft.TextButton("清空本页", on_click=_clear_draft),
                         ft.TextButton("↩ 返回当前页", on_click=_leave_view),
                     ], spacing=8, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-                    _prev,
+                    ft.Row([_md, _bind, _ink, _img], spacing=10, wrap=True),
+                    ft.Container(height=4),
                     ft.Text("本页题目", size=14, weight=ft.FontWeight.W_600, color="#E8EBF5"),
                     _cur_col,
                     ft.Container(height=6),
-                    ft.Text("未归档错题（点 ＋ 加入本页）", size=14, weight=ft.FontWeight.W_600, color="#E8EBF5"),
-                    ft.Row([_subj, _search], spacing=8),
-                    _pool_col,
-                    ft.Container(height=6),
-                    ft.Text("页面存档（按页码重打）", size=14, weight=ft.FontWeight.W_600, color="#E8EBF5"),
+                    ft.Text("页面存档（按页码搜索 / 重打）", size=14, weight=ft.FontWeight.W_600, color="#E8EBF5"),
                     _pgfind,
                     _arch_col,
                 ], spacing=8, expand=True, scroll=ft.ScrollMode.AUTO)
