@@ -200,68 +200,162 @@ def _page_footer(d, left, pi, total, font):
            font=font, fill=(110, 110, 110), anchor="ra")
 
 
+def _e_media(e, keys):
+    """收集错题里的图片字段（相对路径原样返回）。"""
+    out = []
+    for k in keys:
+        v = e.get(k) or []
+        if isinstance(v, str):
+            v = [v]
+        for p in v:
+            p = str(p or "").strip()
+            if p and p not in out:
+                out.append(p)
+    return out
+
+
 def render_error_pages(errors, per_page=6, blank=False, mode="question",
                        title="池鱼错题卡", start_no=1, bind_left_mm=0, ink_saver=True,
-                       use_images=False, data_dir=None):
-    """单列竖排：一道题接一道题，和 App 里错题本一样。自动分页。"""
+                       use_images=False, data_dir=None, auto_fill=False):
+    """单列竖排：一道题接一道题（题干 + 题图 + 错因 + 我的理解 + 答案 + 各字段图片），
+    **按内容量高度、不截断**、自动分页；auto_fill=只排 1 页时自动放大字号填满页面。"""
     if mode == "remind":
         return _render_remind_pages(errors, title=title, start_no=start_no,
                                     bind_left_mm=bind_left_mm, ink_saver=ink_saver,
                                     use_images=use_images, data_dir=data_dir)
-
-    fonts = _fonts_for()
+    fonts0 = _fonts_for()
     left = MARGIN + int(bind_left_mm * MM)
     right = A4_W - MARGIN
     cw = right - left
     ink_text = (0, 0, 0) if ink_saver else (20, 20, 20)
     ink_line = (170, 170, 170)
     extra = {"answer": "答案版", "question": "题目版"}.get(mode, "")
-
     items = list(errors) or [{"original": "（还没有错题）"}]
     top = 180
     bottom = A4_H - MARGIN - 70
+    usable = bottom - top
 
     _tmp = Image.new("RGB", (10, 10))
     _md = ImageDraw.Draw(_tmp)
 
-    def _lines(text, font, max_w, max_lines=None):
-        return _wrap(_md, text, font, max_w - 60, max_lines)
+    def _fonts_scaled(sc):
+        if abs(sc - 1.0) < 0.01:
+            return fonts0
+        f = _fonts_for()
+        return {"no": _font(int(38 * sc), True), "q": _font(int(42 * sc)),
+                "q_small": _font(int(34 * sc)), "q_xs": _font(int(28 * sc)),
+                "small": _font(int(34 * sc)), "tiny": _font(int(28 * sc))}
 
-    def _block_h(e):
-        h = 60
-        tl = _lines(_err_title(e), fonts["q"], cw, 20)
-        h += len(tl) * 56 + 12
-        if mode in ("remind", "answer"):
-            pairs = [("错因", e.get("mistake") or "")]
-            if mode in ("remind", "answer"):
-                pairs.append(("我的理解", e.get("idea") or ""))
-            if mode == "answer":
-                pairs.append(("答案", e.get("answer") or ""))
-            for _lab, val in pairs:
-                if not str(val).strip():
+    def _media_info(e, keys, max_h):
+        out = []
+        for rel in _e_media(e, keys):
+            full = rel if os.path.isabs(rel) else os.path.join(data_dir or ".", rel)
+            if not os.path.exists(full):
+                continue
+            try:
+                with Image.open(full) as im:
+                    w0, h0 = im.size
+                if w0 <= 0 or h0 <= 0:
                     continue
-                h += 40 + len(_lines(val, fonts["small"], cw, 20)) * 46 + 6
-        if mode == "question":
-            h += 360 if blank else 40
-        h += 60
-        return h
+                mw = cw - 24
+                sc = min(mw / float(w0), float(max_h) / float(h0))
+                out.append((full, int(w0 * sc), int(h0 * sc)))
+            except BaseException:
+                continue
+        return out
 
-    # 分页
-    pages = []
-    cur = []
-    used = 0
-    for i, e in enumerate(items):
-        _no = e.get("no")
-        no = int(_no) if str(_no or "").isdigit() else (start_no + i)
-        bh = _block_h(e)
-        if used + bh > (bottom - top) and cur:
+    def _block(e, no, fonts, sc):
+        """返回 (高度, ops)。ops: t=左对齐文字, tr=右对齐文字, i=图片, l=分隔线"""
+        f_no, f_q, f_small, f_tiny = fonts["no"], fonts["q"], fonts["small"], fonts["tiny"]
+        lh_q = int(round(56 * sc)); lh_s = int(round(44 * sc)); lh_t = int(round(36 * sc))
+        hh = int(round(60 * sc)); gap = int(round(12 * sc))
+        ops = []
+        y = 0
+        ops.append(("t", 0, y, f"{e.get('subject') or ''}-{no:03d}", f_no, (150, 40, 40)))
+        meta = " ".join(str(v) for v in [e.get("subject") or "", e.get("status") or ""] if v)
+        if meta:
+            ops.append(("tr", 0, y + 8, meta, f_tiny, (130, 130, 130)))
+        y += hh
+
+        img_q = _media_info(e, ("question_media", "original_media", "question_images",
+                                "original_images", "images"), 820)
+        img_idea = _media_info(e, ("idea_media",), 560)
+        img_ans = _media_info(e, ("answer_media", "solution_media"), 620)
+
+        qtext = _err_title(e)
+        if qtext and not qtext.startswith("（未填题干）") and not qtext.startswith("（图片题"):
+            for line in _wrap(_md, qtext, f_q, cw - 60, 60):
+                ops.append(("t", 0, y, line, f_q, ink_text))
+                y += lh_q
+            y += gap
+
+        for (path, w, h) in img_q:
+            ops.append(("i", 0, y, w, h, path))
+            y += h + gap
+
+        if mode == "question":
+            if blank:
+                box_h = 360
+                ops.append(("b", 0, y, cw - 30, box_h))
+                y += box_h + gap
+            for (path, w, h) in img_ans:
+                ops.append(("i", 0, y, w, h, path))
+                y += h + gap
+        else:
+            for label, val, imgs in (("错因", e.get("mistake") or "", []),
+                                     ("我的理解", e.get("idea") or "", img_idea),
+                                     ("标准答案", e.get("answer") or "", img_ans)):
+                has_text = bool(str(val).strip())
+                if not has_text and not imgs:
+                    continue
+                if has_text:
+                    ops.append(("t", 0, y, f"【{label}】", f_tiny, (90, 90, 90)))
+                    y += lh_t
+                    for line in _wrap(_md, val, f_small, cw - 60, 80):
+                        ops.append(("t", 10, y, line, f_small, ink_text))
+                        y += lh_s
+                    y += 6
+                for (path, w, h) in imgs:
+                    ops.append(("i", 10, y, w, h, path))
+                    y += h + gap
+        y += 10
+        ops.append(("l", 0, y, cw))
+        y += 34
+        return y, ops
+
+    def _plan(fonts, sc):
+        blocks = []
+        for i, e in enumerate(items):
+            _no = e.get("no")
+            no = int(_no) if str(_no or "").isdigit() else (start_no + i)
+            h, ops = _block(e, no, fonts, sc)
+            blocks.append((e, no, h, ops))
+        pages, cur, used = [], [], 0
+        for b in blocks:
+            if used + b[2] > usable and cur:
+                pages.append(cur)
+                cur, used = [], 0
+            cur.append(b)
+            used += b[2]
+        if cur:
             pages.append(cur)
-            cur = []
-            used = 0
-        cur.append((e, no, bh))
-        used += bh
-    if cur:
-        pages.append(cur)
+        return pages
+
+    fonts = fonts0
+    sc = 1.0
+    pages = _plan(fonts, sc)
+    # auto_fill：只排了 1 页而且太空 → 放大字号/间距填满（不超出一页）
+    if auto_fill and len(pages) == 1:
+        used = sum(b[2] for b in pages[0])
+        if used < usable * 0.62:
+            best = None
+            for sc2 in (1.12, 1.25, 1.4, 1.55, 1.7, 1.85, 2.0, 2.2, 2.4, 2.6, 2.8, 3.0, 3.2):
+                f2 = _fonts_scaled(sc2)
+                p2 = _plan(f2, sc2)
+                if len(p2) == 1:
+                    best = (f2, sc2, p2)
+            if best:
+                fonts, sc, pages = best
 
     out = []
     total = len(pages)
@@ -272,55 +366,35 @@ def render_error_pages(errors, per_page=6, blank=False, mode="question",
         last_no = chunk[-1][1]
         _page_header(d, left, title, extra, pi, total, first_no, last_no,
                      bind_left_mm, ink_text, ink_line)
-
         cy = top
-        for e, no, _bh in chunk:
-            # 编号 + 状态
-            d.text((left, cy), f"{e.get('subject') or ''}-{no:03d}", font=fonts["no"], fill=(150, 40, 40))
-            meta = " ".join(str(v) for v in [e.get("subject") or "",
-                                             e.get("status") or ""] if v)
-            if meta:
-                d.text((right, cy + 8), meta, font=fonts["tiny"], fill=(130, 130, 130), anchor="ra")
-            cy += 60
-
-            # 题干
-            for line in _lines(_err_title(e), fonts["q"], cw, 20):
-                d.text((left, cy), line, font=fonts["q"], fill=ink_text)
-                cy += 56
-            cy += 12
-
-            if mode in ("remind", "answer"):
-                pairs = [("错因", e.get("mistake") or "")]
-                pairs.append(("我的理解", e.get("idea") or ""))
-                if mode == "answer":
-                    pairs.append(("答案", e.get("answer") or ""))
-                for lab, val in pairs:
-                    if not str(val).strip():
-                        continue
-                    d.text((left, cy), f"【{lab}】", font=fonts["tiny"], fill=(90, 90, 90))
-                    cy += 40
-                    for line in _lines(val, fonts["small"], cw, 20):
-                        d.text((left + 10, cy), line, font=fonts["small"], fill=ink_text)
-                        cy += 46
-                    cy += 6
-
-            if mode == "question":
-                if blank:
-                    box = [left, cy, right, cy + 360]
-                    d.rounded_rectangle(box, radius=8, outline=(215, 215, 215), width=2)
-                    if use_images:
-                        _paste_bw(img, d, e, left + 6, cy + 6, cw - 12, 348, data_dir)
-                    cy += 360 + 12
-                elif use_images:
-                    _paste_bw(img, d, e, left, cy, cw, 300, data_dir)
-                    cy += 300 + 12
-
-            # 分隔线
-            cy += 8
-            d.line([(left, cy), (right, cy)], fill=(225, 225, 225), width=2)
-            cy += 34
-
-        _page_footer(d, left, pi, total, fonts["tiny"])
+        for e, no, h, ops in chunk:
+            for op in ops:
+                if op[0] == "t":
+                    _, dx, dy, text, font, fill = op
+                    d.text((left + dx, cy + dy), text, font=font, fill=fill)
+                elif op[0] == "tr":
+                    _, dx, dy, text, font, fill = op
+                    d.text((right, cy + dy), text, font=font, fill=fill, anchor="ra")
+                elif op[0] == "l":
+                    _, dx, dy, w = op
+                    d.line([(left + dx, cy + dy), (left + dx + w, cy + dy)],
+                           fill=(225, 225, 225), width=2)
+                elif op[0] == "b":
+                    _, dx, dy, w, hh2 = op
+                    d.rounded_rectangle([left + dx, cy + dy, left + dx + w, cy + dy + hh2],
+                                        radius=8, outline=(215, 215, 215), width=2)
+                elif op[0] == "i":
+                    _, dx, dy, w, h, path = op
+                    try:
+                        from PIL import Image as _Img
+                        _im = _Img.open(path)
+                        _im = _im.convert("L").convert("RGB") if ink_saver else _im.convert("RGB")
+                        _im = _im.resize((max(1, int(w)), max(1, int(h))), _Img.LANCZOS)
+                        img.paste(_im, (int(left + dx), int(cy + dy)))
+                    except BaseException:
+                        pass
+            cy += h
+        _page_footer(d, left, pi, total, fonts0["tiny"])
         out.append(img)
     return out
 

@@ -7889,18 +7889,34 @@ def main(page: ft.Page):
 
                 search_input.on_submit = lambda e: do_local_search()
                 render_list()
-                return ft.Column([
-                    ft.Text("📋 错题本", size=20, weight=ft.FontWeight.BOLD),
+                _adv_col = ft.Column([
                     ft.Text("🔍 本地加权搜索（多个词空格分隔）｜AI 深度搜索可选", size=13,
                             color="#7AA2F7"),
                     search_row,
-                    ask_ai_btn,
-                    export_btn,
+                    ft.Row([ask_ai_btn, export_btn], spacing=8, wrap=True),
                     _chips_row,
                     search_status,
+                ], spacing=8, visible=False)
+                _adv_btn = ft.TextButton("🔍 搜索 / 筛选 ▾", on_click=lambda e: _toggle_adv())
+
+                def _toggle_adv():
+                    _adv_col.visible = not _adv_col.visible
+                    _adv_btn.text = "🔼 收起" if _adv_col.visible else "🔍 搜索 / 筛选 ▾"
+                    try:
+                        page.update()
+                    except BaseException:
+                        pass
+
+                return ft.Column([
+                    ft.Row([
+                        ft.Text("📋 错题本", size=18, weight=ft.FontWeight.BOLD, expand=True),
+                        ft.Text(f"{len(subject_items)} 道", size=12, color=ft.Colors.GREY_500),
+                        _adv_btn,
+                    ], vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                    _adv_col,
                     ft.Divider(height=1),
                     ft.Container(content=list_view, expand=True),
-                ], spacing=8, expand=True)
+                ], spacing=6, expand=True)
 
             def build_note_list_page(subject):
                 items = load_jsonl(NOTES_FILE)
@@ -9206,7 +9222,7 @@ def main(page: ft.Page):
                                                title=f"{subj} · {code}",
                                                bind_left_mm=int(_bind.value or 0),
                                                ink_saver=bool(_ink.value), use_images=bool(_img.value),
-                                               data_dir=DATA_DIR)
+                                               data_dir=DATA_DIR, auto_fill=True)
                     return ims, subj, code
 
                 def _render_info():
@@ -9223,8 +9239,48 @@ def main(page: ft.Page):
                     except BaseException:
                         pass
 
-                def _show_im(im):
-                    im2 = im.resize((im.width // 3, im.height // 3))
+                def _show_im(im, guide=True):
+                    _g = im.copy()
+                    if guide:
+                        try:
+                            from PIL import ImageDraw as _ID
+                            from a4_render import (MARGIN as _AM, A4_W as _AWW, A4_H as _AHH,
+                                                   MM as _AMM, _font as _a4font)
+                            _d2 = _ID.Draw(_g)
+                            _bl = int(int(_bind.value or 0) * _AMM)
+                            _gl = _AM + _bl
+                            _gr = _AWW - _AM
+                            _gt = 180
+                            _gb = _AHH - _AM - 70
+                            _gc = (255, 120, 30)
+
+                            def _dash(x1, y1, x2, y2):
+                                _seg = 26
+                                _stp = 46
+                                if y1 == y2:
+                                    _x = x1
+                                    while _x < x2:
+                                        _d2.line([(_x, y1), (min(_x + _seg, x2), y1)], fill=_gc, width=6)
+                                        _x += _stp
+                                else:
+                                    _y = y1
+                                    while _y < y2:
+                                        _d2.line([(x1, _y), (x1, min(_y + _seg, y2))], fill=_gc, width=6)
+                                        _y += _stp
+
+                            _dash(_gl, _gt, _gr, _gt)
+                            _dash(_gl, _gb, _gr, _gb)
+                            _dash(_gl, _gt, _gl, _gb)
+                            _dash(_gr, _gt, _gr, _gb)
+                            _d2.rectangle([5, 5, _AWW - 5, _AHH - 5], outline=(140, 140, 140), width=4)
+                            _f = _a4font(30)
+                            _bt = _bl if _bl else 0
+                            _d2.text((_gl + 6, _gb + 14),
+                                     f"A4 210×297mm ｜ 橙虚线=可打印区 ｜ 左右边距10mm ｜ 装订边{_bt}mm",
+                                     font=_f, fill=_gc)
+                        except BaseException:
+                            pass
+                    im2 = _g.resize((_g.width // 3, _g.height // 3))
                     buf = io.BytesIO()
                     im2.save(buf, format="PNG", optimize=True)
                     _prev.content = ft.Image(src_base64=_b64.b64encode(buf.getvalue()).decode("ascii"),
@@ -9660,6 +9716,8 @@ def main(page: ft.Page):
                 return ft.Column([
                     _head, _sub,
                     _prev,
+                    ft.Text("纸张 A4 210×297 mm ｜ 橙虚线 = 可打印区 ｜ 页边距 10 mm ｜ 装订边见上方（改动重排后生效）",
+                            size=11, color=C_TEXT2),
                     ft.Row([
                         _info,
                     ], spacing=6, wrap=True),
