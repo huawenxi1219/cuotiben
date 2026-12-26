@@ -49,13 +49,13 @@ DEBUG = True
 _BUILD_ERRORS = []   # 记录被兜底捕获的构建错误，供巡检判定
 
 # ===== 设计令牌：全站统一，别处不要再写死颜色 =====
-C_BG = "#0E1016"        # 页面底色
-C_SURF = "#151824"      # 卡片
-C_SURF2 = "#1B1F2E"     # 卡片内的次级块
-C_LINE = "#262B3D"      # 分割线/描边
-C_TEXT = "#E8EBF5"      # 主文字
-C_TEXT2 = "#98A1B8"     # 次文字
-C_ACCENT = "#6E8BFF"    # 强调色
+C_BG = "#000000"        # 页面底色（Apple HIG：纯黑）
+C_SURF = "#1C1C1E"      # 卡片（iOS 深色卡片）
+C_SURF2 = "#2C2C2E"     # 卡片内的次级块
+C_LINE = "#3A3A3C"      # 分割线/描边（iOS 分隔线）
+C_TEXT = "#F5F5F7"      # 主文字
+C_TEXT2 = "#98989F"     # 次文字（iOS 次级标签）
+C_ACCENT = "#0A84FF"    # 强调色（iOS 系统蓝）
 R_CARD = 18             # 卡片圆角
 
 
@@ -2516,10 +2516,10 @@ def _svg_bar(title, labels, values, unit=""):
     max_v = max(max_v, 1)
     bar_w = cw / n * 0.6
     gap = cw / n
-    colors = ["#7AA2F7", "#BB9AF7", "#9ECE6A", "#E0AF68", "#73DACA",
+    colors = ["#0A84FF", "#5AC8FA", "#30D158", "#FF9F0A", "#30D158",
               "#DB9DF7", "#F7768E", "#E1C7FA", "#A9B1D6"]
     p = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" font-family="sans-serif">',
-         f'<rect width="{W}" height="{H}" fill="#1A1B26" rx="16"/>',
+         f'<rect width="{W}" height="{H}" fill="#1C1C1E" rx="16"/>',
          f'<text x="{W/2}" y="34" fill="#EEEEEE" font-size="17" font-weight="bold" text-anchor="middle">{title}</text>']
     for i in range(5):
         y = pad_t + ch * i / 4
@@ -2546,10 +2546,10 @@ def _svg_pie(title, items):
     W, H = 660, 400
     cx, cy, r, r2 = 220, 220, 120, 72
     total = sum(it.get("value", 0) for it in items) or 1
-    colors = ["#7AA2F7", "#BB9AF7", "#9ECE6A", "#E0AF68", "#73DACA",
+    colors = ["#0A84FF", "#5AC8FA", "#30D158", "#FF9F0A", "#30D158",
               "#DB9DF7", "#F7768E", "#E1C7FA", "#A9B1D6"]
     p = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" font-family="sans-serif">',
-         f'<rect width="{W}" height="{H}" fill="#1A1B26" rx="16"/>',
+         f'<rect width="{W}" height="{H}" fill="#1C1C1E" rx="16"/>',
          f'<text x="{W/2}" y="34" fill="#EEEEEE" font-size="17" font-weight="bold" text-anchor="middle">{title}</text>']
     angle = -math.pi / 2
     for i, it in enumerate(items):
@@ -2585,13 +2585,13 @@ def _svg_timeline(title, events):
     row_h = 88
     H = 100 + n * row_h
     p = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" font-family="sans-serif">',
-         f'<rect width="{W}" height="{H}" fill="#1A1B26" rx="16"/>',
+         f'<rect width="{W}" height="{H}" fill="#1C1C1E" rx="16"/>',
          f'<text x="{W/2}" y="36" fill="#EEEEEE" font-size="17" font-weight="bold" text-anchor="middle">{title}</text>',
          f'<line x1="130" y1="70" x2="130" y2="{H-30}" stroke="#414868" stroke-width="2"/>']
     for i, ev in enumerate(events):
         y = 90 + i * row_h
-        p.append(f'<circle cx="130" cy="{y}" r="7" fill="#7AA2F7"/>')
-        p.append(f'<circle cx="130" cy="{y}" r="13" fill="none" stroke="#7AA2F7" stroke-opacity="0.3" stroke-width="2"/>')
+        p.append(f'<circle cx="130" cy="{y}" r="7" fill="#0A84FF"/>')
+        p.append(f'<circle cx="130" cy="{y}" r="13" fill="none" stroke="#0A84FF" stroke-opacity="0.3" stroke-width="2"/>')
         p.append(f'<text x="108" y="{y+4}" fill="#888888" font-size="11" text-anchor="end">{ev.get("date","")}</text>')
         p.append(f'<text x="160" y="{y-2}" fill="#EEEEEE" font-size="14" font-weight="bold">{ev.get("title","")}</text>')
         desc = ev.get("desc", "")
@@ -2610,11 +2610,11 @@ def _svg_flow(title, steps):
     W = 40 + n * card_w + (n - 1) * gap + 40
     H = 250
     p = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" font-family="sans-serif">',
-         f'<rect width="{W}" height="{H}" fill="#1A1B26" rx="16"/>',
+         f'<rect width="{W}" height="{H}" fill="#1C1C1E" rx="16"/>',
          f'<text x="{W/2}" y="38" fill="#EEEEEE" font-size="17" font-weight="bold" text-anchor="middle">{title}</text>']
     sm = {"ok": ("#1E3A22", "#66BB6A", "✓"),
-          "warn": ("#3A3418", "#E0AF68", "!"),
-          "err": ("#3A1E1E", "#EF5350", "✗"),
+          "warn": ("#3A3418", "#FF9F0A", "!"),
+          "err": ("#3A1E1E", "#FF453A", "✗"),
           "none": ("#2A2A32", "#888888", "·")}
     for i, st in enumerate(steps):
         x = 40 + i * (card_w + gap)
@@ -2667,7 +2667,7 @@ def _svg_function(title, exprs, xmin=-5.0, xmax=5.0, ymin=None, ymax=None,
         return eval(s, {"__builtins__": {}}, g)  # 只允许白名单里的名字
 
     series = []
-    colors = ["#7AA2F7", "#9ECE6A", "#E0AF68", "#F7768E", "#BB9AF7"]
+    colors = ["#0A84FF", "#30D158", "#FF9F0A", "#F7768E", "#5AC8FA"]
     for i, it in enumerate(exprs[:5]):
         if isinstance(it, dict):
             f, lb = it.get("f") or it.get("expr") or "", it.get("label") or it.get("f") or ""
@@ -2716,18 +2716,18 @@ def _svg_function(title, exprs, xmin=-5.0, xmax=5.0, ymin=None, ymax=None,
     def sy(y): return pad_t + (hi - float(y)) / (hi - lo) * ch
 
     p = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" font-family="sans-serif">',
-         f'<rect width="{W}" height="{H}" fill="#1A1B26" rx="16"/>',
+         f'<rect width="{W}" height="{H}" fill="#1C1C1E" rx="16"/>',
          f'<text x="{W/2}" y="32" fill="#EEEEEE" font-size="17" font-weight="bold" text-anchor="middle">{title}</text>']
 
     # 网格 + 刻度
     for i in range(5):
         yv = lo + (hi - lo) * i / 4
         y = sy(yv)
-        p.append(f'<line x1="{pad_l}" y1="{y:.1f}" x2="{W-pad_r}" y2="{y:.1f}" stroke="#24283B" stroke-width="1"/>')
+        p.append(f'<line x1="{pad_l}" y1="{y:.1f}" x2="{W-pad_r}" y2="{y:.1f}" stroke="#2C2C2E" stroke-width="1"/>')
         p.append(f'<text x="{pad_l-8}" y="{y+4:.1f}" fill="#777777" font-size="11" text-anchor="end">{yv:.2f}</text>')
         xv = float(xmin) + (float(xmax) - float(xmin)) * i / 4
         x = sx(xv)
-        p.append(f'<line x1="{x:.1f}" y1="{pad_t}" x2="{x:.1f}" y2="{H-pad_b}" stroke="#24283B" stroke-width="1"/>')
+        p.append(f'<line x1="{x:.1f}" y1="{pad_t}" x2="{x:.1f}" y2="{H-pad_b}" stroke="#2C2C2E" stroke-width="1"/>')
         p.append(f'<text x="{x:.1f}" y="{H-pad_b+20}" fill="#777777" font-size="11" text-anchor="middle">{xv:.2f}</text>')
 
     # 坐标轴（x=0 / y=0 在范围内时画出来）
@@ -3527,15 +3527,15 @@ def main(page: ft.Page):
                     shape=ft.RoundedRectangleBorder(radius=14),
                     padding=ft.Padding(left=20, right=20, top=12, bottom=12),
                     elevation=0.5,
-                    overlay_color="#267AA2F7",
+                    overlay_color="#260A84FF",
                 )
                 page.theme = ft.Theme(
-                    font_family="Segoe UI, -apple-system, Roboto, sans-serif",
+                    font_family="-apple-system, SF Pro Text, PingFang SC, Microsoft YaHei, sans-serif",
                     color_scheme=ft.ColorScheme(
                         primary=C_ACCENT,
                         primary_container=C_SURF2,
-                        secondary="#BB9AF7",
-                        tertiary="#73DACA",
+                        secondary="#5AC8FA",
+                        tertiary="#30D158",
                         surface=C_SURF,
                         surface_variant=C_SURF2,
                         background=C_BG,
@@ -3544,19 +3544,19 @@ def main(page: ft.Page):
                     ),
                     visual_density=ft.VisualDensity.STANDARD,
                     navigation_bar_theme=ft.NavigationBarTheme(
-                        bgcolor="#D914141C", indicator_color=C_ACCENT, height=72),
+                        bgcolor="#D9000000", indicator_color=C_ACCENT, height=72),
                     elevated_button_theme=ft.ElevatedButtonTheme(
                         shape=ft.RoundedRectangleBorder(radius=14),
                         padding=ft.Padding(left=20, right=20, top=12, bottom=12),
-                        elevation=0.5, overlay_color="#267AA2F7"),
+                        elevation=0.5, overlay_color="#260A84FF"),
                     text_button_theme=ft.TextButtonTheme(
                         shape=ft.RoundedRectangleBorder(radius=12),
                         padding=ft.Padding(left=16, right=16, top=10, bottom=10)),
-                    card_theme=ft.CardTheme(color="#B31A1B26", elevation=6,
+                    card_theme=ft.CardTheme(color="#B31C1C1E", elevation=4,
                                             shape=ft.RoundedRectangleBorder(radius=18)),
-                    dialog_theme=ft.DialogTheme(bgcolor="#F21A1B26", elevation=24,
+                    dialog_theme=ft.DialogTheme(bgcolor="#F21C1C1E", elevation=24,
                                                 shape=ft.RoundedRectangleBorder(radius=26)),
-                    snackbar_theme=ft.SnackBarTheme(bgcolor="#E61A1B26", elevation=6,
+                    snackbar_theme=ft.SnackBarTheme(bgcolor="#E62C2C2E", elevation=6,
                                                     shape=ft.RoundedRectangleBorder(radius=14)),
                 )
                 page.dark_theme = page.theme
@@ -3740,7 +3740,7 @@ def main(page: ft.Page):
                                              cache_width=96, cache_height=96),
                             width=48, height=48,
                             border_radius=8,
-                            border=ft.border.all(2, "#7AA2F7" if is_active else "#555555"),
+                            border=ft.border.all(2, "#0A84FF" if is_active else "#555555"),
                             on_click=lambda e, idx=i: update_image(idx),
                             ink=True,
                         )
@@ -3822,7 +3822,7 @@ def main(page: ft.Page):
                                 min_scale=1.0, max_scale=6.0,
                                 pan_enabled=True, scale_enabled=True, expand=True,
                             ),
-                            width=_dlg_w(page, 420), height=620, bgcolor="#1A1B26",
+                            width=_dlg_w(page, 420), height=620, bgcolor="#1C1C1E",
                         ),
                         actions=[ft.TextButton("关闭", on_click=lambda e: page.close(dlg))],
                     )
@@ -3959,23 +3959,23 @@ def main(page: ft.Page):
             )
             original_input = ft.TextField(label="原题（题干）", multiline=True, min_lines=3,
                                            border_radius=14, filled=True, fill_color="#1F1F26",
-                                           border_color="#414868", focused_border_color="#7AA2F7")
+                                           border_color="#414868", focused_border_color="#0A84FF")
             mistake_input = ft.TextField(
                 label="错因：当时卡在哪一步",
                 hint_text="例：求导找极值时会做，但没想清楚端点要不要带进去",
                 multiline=True, min_lines=2,
                 border_radius=14, filled=True, fill_color="#1F1F26",
-                border_color="#414868", focused_border_color="#7AA2F7")
+                border_color="#414868", focused_border_color="#0A84FF")
             answer_input = ft.TextField(label="标准答案（可直接粘贴，保留原排版）",
                                         multiline=True, min_lines=3,
                                         border_radius=14, filled=True, fill_color="#1F1F26",
-                                        border_color="#414868", focused_border_color="#7AA2F7")
+                                        border_color="#414868", focused_border_color="#0A84FF")
             idea_input = ft.TextField(
                 label="我的理解（用自己的人话讲一遍）",
                 hint_text="例：这题就是先看对称轴在哪，再比两端谁远；远的那端就是最小值",
                 multiline=True, min_lines=3,
                 border_radius=14, filled=True, fill_color="#1F1F26",
-                border_color="#414868", focused_border_color="#7AA2F7")
+                border_color="#414868", focused_border_color="#0A84FF")
             status_dd = ft.Dropdown(
                 label="这道题现在什么状态",
                 options=[ft.dropdown.Option("未解决"), ft.dropdown.Option("待查"),
@@ -4263,7 +4263,7 @@ def main(page: ft.Page):
                         cb,
                         ft.Column([
                             ft.Text((r["q"][:40].replace("\n", " ")) if r.get("q") else "（没识别出文字，按图片保存）",
-                                    size=13, color=C_TEXT if r.get("q") else "#FFB74D"),
+                                    size=13, color=C_TEXT if r.get("q") else "#FF9F0A"),
                             ft.Text((r["kp"] or "未识别知识点"), size=11, color=C_TEXT2),
                         ], spacing=1, expand=True),
                         sd,
@@ -4311,7 +4311,7 @@ def main(page: ft.Page):
             )
             note_content_input = ft.TextField(label="笔记内容（可选）", multiline=True, min_lines=4,
                                                border_radius=14, filled=True, fill_color="#1F1F26",
-                                               border_color="#414868", focused_border_color="#7AA2F7")
+                                               border_color="#414868", focused_border_color="#0A84FF")
             note_picker_col, note_files, reset_note_picker = make_file_picker_button(
                 "📷 笔记图片（可多选）", "image", on_complete=None)
 
@@ -4385,13 +4385,13 @@ def main(page: ft.Page):
                                       horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                     alignment=ft.alignment.center, padding=36)
 
-            def u_primary_btn(text, on_click, icon=None, color="#7AA2F7"):
+            def u_primary_btn(text, on_click, icon=None, color=C_ACCENT):
                 """全宽圆角主按钮"""
                 return ft.ElevatedButton(
                     text, icon=icon, on_click=on_click,
-                    bgcolor=color, color="#0B0D14", height=52,
+                    bgcolor=color, color="#FFFFFF", height=50,
                     style=ft.ButtonStyle(
-                        shape=ft.RoundedRectangleBorder(radius=16),
+                        shape=ft.RoundedRectangleBorder(radius=14),
                         padding=ft.Padding(left=20, right=20, top=14, bottom=14),
                         text_style=ft.TextStyle(size=16, weight=ft.FontWeight.W_600)),
                     expand=True)
@@ -4428,7 +4428,7 @@ def main(page: ft.Page):
                 ft.Container(height=6),
                 ft.Row([
                     u_primary_btn("保存错题", submit_error, ft.Icons.SAVE),
-                    u_primary_btn("批量录题", batch_import, ft.Icons.PHOTO_LIBRARY, color="#9ECE6A"),
+                    u_primary_btn("批量录题", batch_import, ft.Icons.PHOTO_LIBRARY, color="#30D158"),
                 ], spacing=10),
                 ft.Container(height=18),
                 ft.Text("记笔记", size=28, weight=ft.FontWeight.W_700, color=C_TEXT),
@@ -4512,7 +4512,7 @@ def main(page: ft.Page):
                             alignment=ft.alignment.center),
                         ft.Text(subj_name, size=14, weight=ft.FontWeight.W_600, color="#E6E6F0"),
                         ft.Container(expand=True),
-                        ft.Icon(ft.Icons.CHEVRON_RIGHT, size=16, color="#7AA2F7"),
+                        ft.Icon(ft.Icons.CHEVRON_RIGHT, size=16, color="#0A84FF"),
                     ], spacing=8),
                     padding=ft.Padding(left=10, right=10, top=8, bottom=8),
                     border_radius=11,
@@ -4727,9 +4727,9 @@ def main(page: ft.Page):
                         pass
                     _BUILD_ERRORS.append((f"对话-{subject}", str(_ex)))
                     chat_dialog.content = ft.Column([
-                        ft.Text(f"⚠️ 打开「{subject}」对话失败", size=16, color="#EF5350",
+                        ft.Text(f"⚠️ 打开「{subject}」对话失败", size=16, color="#FF453A",
                                 weight=ft.FontWeight.BOLD),
-                        ft.Text(str(_ex)[:300], size=13, color="#EF5350", selectable=True),
+                        ft.Text(str(_ex)[:300], size=13, color="#FF453A", selectable=True),
                         ft.Text(_tb[-1200:], size=10, color="#9E9E9E", selectable=True),
                     ], spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
                 # 弹入动画：先下沉+透明，再滑上来淡入
@@ -5503,7 +5503,7 @@ def main(page: ft.Page):
                         content=ft.Text(display_name[:1] if display_name != "总AI" else "AI",
                                         size=11, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
                         width=30, height=30, border_radius=15,
-                        bgcolor="#7AA2F7", alignment=ft.alignment.center,
+                        bgcolor="#0A84FF", alignment=ft.alignment.center,
                         shadow=ft.BoxShadow(blur_radius=6, color="#44BB9AF7"),
                     )
                     row = ft.Row([avatar, bubble, ft.Container(expand=True)],
@@ -5543,7 +5543,7 @@ def main(page: ft.Page):
                                     ft.Text("📊", size=16),
                                     ft.Text("查看图表", size=13, color="#FFCCCC"),
                                 ], spacing=4, tight=True),
-                                bgcolor="#24283B",
+                                bgcolor="#2C2C2E",
                                 border_radius=12,
                                 padding=ft.Padding(left=12, right=12, top=6, bottom=6),
                                 border=ft.border.all(1, "#6B4A3A"),
@@ -5558,7 +5558,7 @@ def main(page: ft.Page):
                     multiline=True, min_lines=1, max_lines=8,
                     border_radius=20,
                     border_color="#414868",
-                    focused_border_color="#7AA2F7",
+                    focused_border_color="#0A84FF",
                     filled=True,
                     fill_color="#CC1F1F26",
                     text_size=14,
@@ -5572,7 +5572,7 @@ def main(page: ft.Page):
                     ], spacing=0, alignment=ft.MainAxisAlignment.CENTER,
                        horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                     width=44, height=40, border_radius=12,
-                    bgcolor="#24283B",
+                    bgcolor="#2C2C2E",
                     border=ft.border.all(1, "#414868"),
                     alignment=ft.alignment.center,
                     on_click=lambda e: toggle_web_search(),
@@ -5583,13 +5583,13 @@ def main(page: ft.Page):
                 def toggle_web_search(e=None):
                     _WEB_SEARCH_ON["on"] = not _WEB_SEARCH_ON["on"]
                     if _WEB_SEARCH_ON["on"]:
-                        web_btn.bgcolor = "#7AA2F7"
-                        web_btn.border = ft.border.all(1, "#7AA2F7")
+                        web_btn.bgcolor = "#0A84FF"
+                        web_btn.border = ft.border.all(1, "#0A84FF")
                         web_btn.content.controls[0].color = "#FFFFFF"
                         web_btn.content.controls[1].color = "#FFFFFF"
                         show_toast("🌐 联网搜索已开启", "green")
                     else:
-                        web_btn.bgcolor = "#24283B"
+                        web_btn.bgcolor = "#2C2C2E"
                         web_btn.border = ft.border.all(1, "#414868")
                         web_btn.content.controls[0].color = "#9AA5CE"
                         web_btn.content.controls[1].color = "#9AA5CE"
@@ -5598,7 +5598,7 @@ def main(page: ft.Page):
                 send_btn = ft.Container(
                     content=ft.Icon(ft.Icons.ARROW_UPWARD, size=20, color="#FFFFFF"),
                     width=40, height=40, border_radius=20,
-                    bgcolor="#7AA2F7",
+                    bgcolor="#0A84FF",
                     alignment=ft.alignment.center,
                     on_click=lambda e: handle_send(),
                     ink=True,
@@ -5611,21 +5611,21 @@ def main(page: ft.Page):
                     ft.Container(
                         content=ft.Text("讲简单点", size=12, color="#CCCCCC"),
                         padding=ft.Padding(left=12, right=12, top=6, bottom=6),
-                        border_radius=14, bgcolor="#24283B",
+                        border_radius=14, bgcolor="#2C2C2E",
                         border=ft.border.all(1, "#414868"),
                         on_click=lambda e: handle_send("请再用更简单的方式讲一遍"),
                         ink=True),
                     ft.Container(
                         content=ft.Text("举个栗子", size=12, color="#CCCCCC"),
                         padding=ft.Padding(left=12, right=12, top=6, bottom=6),
-                        border_radius=14, bgcolor="#24283B",
+                        border_radius=14, bgcolor="#2C2C2E",
                         border=ft.border.all(1, "#414868"),
                         on_click=lambda e: handle_send("请举一个具体例子"),
                         ink=True),
                     ft.Container(
                         content=ft.Text("考考我", size=12, color="#CCCCCC"),
                         padding=ft.Padding(left=12, right=12, top=6, bottom=6),
-                        border_radius=14, bgcolor="#24283B",
+                        border_radius=14, bgcolor="#2C2C2E",
                         border=ft.border.all(1, "#414868"),
                         on_click=lambda e: ask_similar_q(),
                         ink=True),
@@ -6030,7 +6030,7 @@ def main(page: ft.Page):
                                         ft.Text("📊", size=16),
                                         ft.Text("查看图表", size=13, color="#FFCCCC"),
                                     ], spacing=4, tight=True),
-                                    bgcolor="#24283B",
+                                    bgcolor="#2C2C2E",
                                     border_radius=12,
                                     padding=ft.Padding(left=12, right=12, top=6, bottom=6),
                                     border=ft.border.all(1, "#6B4A3A"),
@@ -6192,7 +6192,7 @@ def main(page: ft.Page):
                 chat_img_btn = ft.Container(
                     content=ft.Icon(ft.Icons.IMAGE_OUTLINED, size=20, color="#BBBBBB"),
                     width=38, height=38, border_radius=19,
-                    bgcolor="#24283B", border=ft.border.all(1, "#414868"),
+                    bgcolor="#2C2C2E", border=ft.border.all(1, "#414868"),
                     alignment=ft.alignment.center,
                     on_click=lambda e: pick_chat_image(),
                     ink=True, tooltip="发图片（需要视觉模型）",
@@ -6357,14 +6357,14 @@ def main(page: ft.Page):
                     content_children.append(ft.Container(
                         content=ft.Text("🎯 高考核心词" if _is_core else "📎 扩展词",
                                         size=13, weight=ft.FontWeight.BOLD,
-                                        color="#7AA2F7" if _is_core else "#E0AF68"),
+                                        color="#0A84FF" if _is_core else "#FF9F0A"),
                         padding=ft.Padding(left=10, right=10, top=4, bottom=4),
                         border_radius=10,
                         bgcolor="#1F2A44" if _is_core else "#3A2F22"))
                 if phonetic:
                     content_children.append(ft.Text(f"🔊 {phonetic}", size=16, color="#A9B1D6"))
                 if meaning:
-                    content_children.append(ft.Text(meaning, size=16, color="#81C784"))
+                    content_children.append(ft.Text(meaning, size=16, color="#30D158"))
                 if example:
                     content_children.append(ft.Text(f"例句：{example}", size=14, italic=True, color=ft.Colors.GREY_400))
                 if forms:
@@ -6432,7 +6432,7 @@ def main(page: ft.Page):
                                     return on_click
                                 btn = ft.TextButton(
                                     text=fw, on_click=make_gen_click(fw),
-                                    style=ft.ButtonStyle(color="#E0AF68",
+                                    style=ft.ButtonStyle(color="#FF9F0A",
                                                          text_style=ft.TextStyle(decoration=ft.TextDecoration.UNDERLINE)))
                             forms_row.controls.append(btn)
                         content_children.append(forms_row)
@@ -6469,7 +6469,7 @@ def main(page: ft.Page):
                                     size=12, color=ft.Colors.GREY_400))
                     content_children.append(
                         ft.Text(f"  难度系数 {_ease} · 下次复习 {_next_rev or '—'}",
-                                size=12, color="#E0AF68"))
+                                size=12, color="#FF9F0A"))
                 
                 nw_set = set(_load_user_new_words())
                 is_in_nw = word in nw_set
@@ -6490,7 +6490,7 @@ def main(page: ft.Page):
                     ft.Container(
                         content=ft.Text("✅ 已在生词本" if is_in_nw else "➕ 加入生词本",
                                         size=14, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
-                        bgcolor="#66BB6A" if is_in_nw else "#7AA2F7",
+                        bgcolor="#66BB6A" if is_in_nw else "#0A84FF",
                         border_radius=20,
                         padding=ft.Padding(left=16, right=16, top=8, bottom=8),
                         on_click=toggle_nw, ink=True))
@@ -6546,8 +6546,8 @@ def main(page: ft.Page):
                     ai_btn = ft.ElevatedButton(
                         "🤖 使用 AI 补齐缺失信息",
                         icon=ft.Icons.AUTO_AWESOME,
-                        bgcolor="#24283B",
-                        color="#E0AF68",
+                        bgcolor="#2C2C2E",
+                        color="#FF9F0A",
                         on_click=do_fill_ai
                     )
                     content_children.append(ai_btn)
@@ -6574,7 +6574,7 @@ def main(page: ft.Page):
                 def set_tab(idx):
                     tab_index[0] = idx
                     for i, btn in enumerate(tab_buttons):
-                        btn.bgcolor = "#7AA2F7" if i == idx else "#24283B"
+                        btn.bgcolor = "#0A84FF" if i == idx else "#2C2C2E"
                         for c in btn.content.controls:
                             if isinstance(c, ft.Text):
                                 c.color = "#FFFFFF" if i == idx else "#CCCCCC"
@@ -6588,7 +6588,7 @@ def main(page: ft.Page):
                             ft.Text(label, size=13, weight=ft.FontWeight.BOLD, color="#CCCCCC"),
                         ], spacing=3, tight=True),
                         padding=ft.Padding(left=10, right=10, top=6, bottom=6),
-                        border_radius=10, bgcolor="#24283B",
+                        border_radius=10, bgcolor="#2C2C2E",
                         on_click=lambda e, i=idx: set_tab(i), ink=True)
 
                 for i, (ic, lb) in enumerate(tab_defs):
@@ -6652,10 +6652,10 @@ def main(page: ft.Page):
 
                             tile = ft.ListTile(
                                 leading=ft.Icon(ft.Icons.BOOKMARK if is_new else ft.Icons.CIRCLE, size=16,
-                                                color="#E0AF68" if is_new else ft.Colors.GREY_500),
+                                                color="#FF9F0A" if is_new else ft.Colors.GREY_500),
                                 title=ft.Text(f"{'◆ ' if w.get('core') == 1 else ''}{word}  {phonetic}", size=15),
                                 subtitle=ft.Text(f"[{_scope}] {meaning_short}", size=12,
-                                                color="#7AA2F7" if w.get("core") == 1 else ft.Colors.GREY_400),
+                                                color="#0A84FF" if w.get("core") == 1 else ft.Colors.GREY_400),
                                 trailing=ft.IconButton(icon=ft.Icons.PLAY_ARROW, icon_size=20,
                                                        tooltip="查看详情", on_click=_show_detail),
                                 on_click=_show_detail, dense=True)
@@ -6801,7 +6801,7 @@ def main(page: ft.Page):
                             for w in nw2:
                                 word = w.get("word", "")
                                 tile = ft.ListTile(
-                                    leading=ft.Icon(ft.Icons.BOOKMARK, size=18, color="#E0AF68"),
+                                    leading=ft.Icon(ft.Icons.BOOKMARK, size=18, color="#FF9F0A"),
                                     title=ft.Text(f"{word}  {w.get('phonetic', '')}", size=15),
                                     subtitle=ft.Text(w.get("meaning", "")[:50], size=12, color=ft.Colors.GREY_400),
                                     trailing=ft.IconButton(
@@ -6926,7 +6926,7 @@ def main(page: ft.Page):
                                 ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                                     alignment=ft.MainAxisAlignment.CENTER, spacing=10),
                                 alignment=ft.alignment.center, expand=True,
-                                bgcolor="#24283B", border_radius=20,
+                                bgcolor="#2C2C2E", border_radius=20,
                                 border=ft.border.all(1, ft.Colors.WHITE10),
                                 padding=30, ink=True,
                                 on_click=lambda e: (state.update({"flipped": True}), render_card()))
@@ -6934,30 +6934,30 @@ def main(page: ft.Page):
                             action_area.content = ft.Row([
                                 ft.ElevatedButton("显示答案", icon=ft.Icons.VISIBILITY,
                                                   on_click=lambda e: (state.update({"flipped": True}), render_card()),
-                                                  bgcolor="#7AA2F7", color="#FFFFFF", expand=True)
+                                                  bgcolor="#0A84FF", color="#FFFFFF", expand=True)
                             ], spacing=10)
                         else:
                             back = ft.Container(
                                 content=ft.Column([
                                     ft.Text(word, size=30, weight=ft.FontWeight.BOLD),
-                                    ft.Text(phonetic, size=16, color="#7AA2F7") if phonetic else ft.Text(""),
+                                    ft.Text(phonetic, size=16, color="#0A84FF") if phonetic else ft.Text(""),
                                     ft.Divider(),
-                                    ft.Text(meaning, size=18, color="#81C784"),
+                                    ft.Text(meaning, size=18, color="#30D158"),
                                     ft.Text(f"例句：{example}", size=13, italic=True,
                                             color=ft.Colors.GREY_400) if example else ft.Text(""),
                                     ft.Text(f"变形：{forms}", size=13,
                                             color=ft.Colors.GREY_400) if forms else ft.Text(""),
                                 ], spacing=8, scroll=ft.ScrollMode.AUTO),
                                 alignment=ft.alignment.top_left,
-                                bgcolor="#24283B", border_radius=20,
+                                bgcolor="#2C2C2E", border_radius=20,
                                 border=ft.border.all(1, ft.Colors.WHITE10),
                                 padding=20, expand=True)
                             card_area.content = back
                             action_area.content = ft.Row([
                                 ft.ElevatedButton("❌ 不认识", on_click=lambda e: mark("forget"),
-                                                  bgcolor="#EF5350", color="#FFFFFF", expand=True),
+                                                  bgcolor="#FF453A", color="#FFFFFF", expand=True),
                                 ft.ElevatedButton("🤔 模糊", on_click=lambda e: mark("fuzzy"),
-                                                  bgcolor="#E0AF68", color="#FFFFFF", expand=True),
+                                                  bgcolor="#FF9F0A", color="#FFFFFF", expand=True),
                                 ft.ElevatedButton("✅ 认识", on_click=lambda e: mark("know"),
                                                   bgcolor="#66BB6A", color="#FFFFFF", expand=True),
                             ], spacing=10, wrap=True)
@@ -7030,7 +7030,7 @@ def main(page: ft.Page):
                             quiz_area.content = ft.Container(
                                 content=ft.Column([
                                     ft.Text("🏆", size=60),
-                                    ft.Text("考核完成！", size=22, weight=ft.FontWeight.BOLD, color="#81C784"),
+                                    ft.Text("考核完成！", size=22, weight=ft.FontWeight.BOLD, color="#30D158"),
                                     ft.Text(f"正确率 {score['correct']}/{score['total']}", size=16, color=ft.Colors.GREY_400),
                                 ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                                     alignment=ft.MainAxisAlignment.CENTER, spacing=10),
@@ -7075,7 +7075,7 @@ def main(page: ft.Page):
                             opt_btns = []
                             result_text = ft.Text("", size=14)
                             next_btn = ft.ElevatedButton("下一题", on_click=lambda e: next_question(),
-                                                         bgcolor="#7AA2F7", color="#FFFFFF", disabled=True)
+                                                         bgcolor="#0A84FF", color="#FFFFFF", disabled=True)
 
                             def make_click(opt):
                                 def click(e):
@@ -7096,7 +7096,7 @@ def main(page: ft.Page):
                                     else:
                                         update_word_learning(word, "quiz_wrong")
                                         result_text.value = f"❌ 错了，正确答案：{correct}"
-                                        result_text.color = "#EF5350"
+                                        result_text.color = "#FF453A"
                                     log_learning_event("vocab_test", VOCAB_SUBJECT, kp=word,
                                                        detail="word2meaning", correct=is_correct)
                                     page.update()
@@ -7104,12 +7104,12 @@ def main(page: ft.Page):
 
                             for opt in options:
                                 b = ft.ElevatedButton(opt, on_click=make_click(opt),
-                                                      expand=True, bgcolor="#24283B", color="#FFFFFF")
+                                                      expand=True, bgcolor="#2C2C2E", color="#FFFFFF")
                                 opt_btns.append(b)
                             quiz_area.content = ft.Column([
                                 ft.Text("选择正确的中文释义", size=13, color=ft.Colors.GREY_500),
                                 ft.Text(word, size=36, weight=ft.FontWeight.BOLD),
-                                ft.Text(phonetic, size=14, color="#7AA2F7") if phonetic else ft.Text(""),
+                                ft.Text(phonetic, size=14, color="#0A84FF") if phonetic else ft.Text(""),
                                 ft.Container(height=20),
                                 ft.Column(opt_btns, spacing=8),
                                 ft.Container(height=10),
@@ -7146,7 +7146,7 @@ def main(page: ft.Page):
                             opt_btns = []
                             result_text = ft.Text("", size=14)
                             next_btn = ft.ElevatedButton("下一题", on_click=lambda e: next_question(),
-                                                         bgcolor="#7AA2F7", color="#FFFFFF", disabled=True)
+                                                         bgcolor="#0A84FF", color="#FFFFFF", disabled=True)
 
                             def make_click2(opt):
                                 def click(e):
@@ -7167,7 +7167,7 @@ def main(page: ft.Page):
                                     else:
                                         update_word_learning(word, "quiz_wrong")
                                         result_text.value = f"❌ 错了，正确答案：{correct}"
-                                        result_text.color = "#EF5350"
+                                        result_text.color = "#FF453A"
                                     log_learning_event("vocab_test", VOCAB_SUBJECT, kp=word,
                                                        detail="meaning2word", correct=is_correct)
                                     page.update()
@@ -7175,7 +7175,7 @@ def main(page: ft.Page):
 
                             for opt in options:
                                 b = ft.ElevatedButton(opt, on_click=make_click2(opt),
-                                                      expand=True, bgcolor="#24283B", color="#FFFFFF")
+                                                      expand=True, bgcolor="#2C2C2E", color="#FFFFFF")
                                 opt_btns.append(b)
                             quiz_area.content = ft.Column([
                                 ft.Text("选择正确的英文单词", size=13, color=ft.Colors.GREY_500),
@@ -7209,15 +7209,15 @@ def main(page: ft.Page):
                                 else:
                                     update_word_learning(word, "quiz_wrong")
                                     result_text.value = f"❌ 正确拼写：{word}"
-                                    result_text.color = "#EF5350"
+                                    result_text.color = "#FF453A"
                                 log_learning_event("vocab_test", VOCAB_SUBJECT, kp=word,
                                                    detail="spelling", correct=is_correct)
                                 page.update()
 
                             submit_btn = ft.ElevatedButton("提交", on_click=check,
-                                                           bgcolor="#7AA2F7", color="#FFFFFF")
+                                                           bgcolor="#0A84FF", color="#FFFFFF")
                             next_btn = ft.ElevatedButton("下一题", on_click=lambda e: next_question(),
-                                                         bgcolor="#24283B", color="#FFFFFF", disabled=True)
+                                                         bgcolor="#2C2C2E", color="#FFFFFF", disabled=True)
 
                             quiz_area.content = ft.Column([
                                 ft.Text("根据释义拼写单词", size=13, color=ft.Colors.GREY_500),
@@ -7256,7 +7256,7 @@ def main(page: ft.Page):
                                 leading=ft.Container(
                                     content=ft.Text(str(wrong_count), size=12, color=ft.Colors.WHITE,
                                                     weight=ft.FontWeight.BOLD),
-                                    width=30, height=30, border_radius=15, bgcolor="#EF5350",
+                                    width=30, height=30, border_radius=15, bgcolor="#FF453A",
                                     alignment=ft.alignment.center),
                                 title=ft.Text(f"{word}  {w.get('phonetic', '')}", size=15),
                                 subtitle=ft.Text(w.get("meaning", "")[:50], size=12, color=ft.Colors.GREY_400),
@@ -7341,10 +7341,10 @@ def main(page: ft.Page):
                 search_input = ft.TextField(
                     label="🔍 搜索错题",
                     hint_text="多个词用空格分隔，如：导数 单调性 易错",
-                    expand=True, border_color="#7AA2F7", border_width=2)
+                    expand=True, border_color="#0A84FF", border_width=2)
                 local_search_btn = ft.ElevatedButton(
                     "搜索", on_click=lambda e: do_local_search(), icon=ft.Icons.SEARCH,
-                    bgcolor="#7AA2F7", color=ft.Colors.WHITE)
+                    bgcolor="#0A84FF", color=ft.Colors.WHITE)
                 ai_search_btn = ft.TextButton(
                     "🤖 AI搜索", on_click=lambda e: perform_search(e))
                 search_status = ft.Text("", size=13, color=ft.Colors.GREY_500)
@@ -7357,14 +7357,14 @@ def main(page: ft.Page):
 
                 def _render_chips():
                     _chips_row.controls.clear()
-                    for name, color in (("全部", "#7AA2F7"), ("未解决", "#F7768E"),
-                                        ("待查", "#E0AF68"), ("已解决", "#4DB6AC")):
+                    for name, color in (("全部", "#0A84FF"), ("未解决", "#F7768E"),
+                                        ("待查", "#FF9F0A"), ("已解决", "#4DB6AC")):
                         active = _flt["v"] == name
                         _chips_row.controls.append(ft.Container(
                             content=ft.Text(name, size=12,
-                                            color="#0B0D14" if active else "#C9CFE0"),
+                                            color="#FFFFFF" if active else "#C9CFE0"),
                             padding=ft.Padding(12, 6, 12, 6), border_radius=14,
-                            bgcolor=color if active else "#24283B",
+                            bgcolor=color if active else "#2C2C2E",
                             on_click=lambda e, n=name: _pick(n), ink=True))
 
                 def _pick(name):
@@ -7418,7 +7418,7 @@ def main(page: ft.Page):
                             status = item.get("status", "未看")
                             status_color = {"未看": "#9E9E9E", "已看": "#4CAF50",
                                             "重要": "#F44336", "已掌握": "#2196F3",
-                                            "未解决": "#F7768E", "待查": "#E0AF68",
+                                            "未解决": "#F7768E", "待查": "#FF9F0A",
                                             "已解决": "#4DB6AC"}.get(status, "#9E9E9E")
                             status_dot = ft.Container(width=12, height=12, border_radius=6,
                                                       bgcolor=status_color, tooltip=status)
@@ -7496,7 +7496,7 @@ def main(page: ft.Page):
                                         for t in tags_now:
                                             tag_chips.controls.append(ft.Container(
                                                 content=ft.Text(t, size=12, color="#FFCCBC"),
-                                                bgcolor="#24283B", border_radius=10,
+                                                bgcolor="#2C2C2E", border_radius=10,
                                                 padding=ft.Padding(left=8, right=8, top=3, bottom=3),
                                                 border=ft.border.all(1, "#6B4A3A")))
                                         detail_children.append(
@@ -7622,9 +7622,9 @@ def main(page: ft.Page):
                                     action_row = ft.Row([
                                         ft.ElevatedButton("🔄 重做", on_click=open_redo,
                                                           icon=ft.Icons.REPLAY,
-                                                          bgcolor="#E0AF68", color="#1A1B26"),
+                                                          bgcolor="#FF9F0A", color="#1C1C1E"),
                                         ft.ElevatedButton("🎓 问老师", on_click=open_ask_teacher,
-                                                          icon=ft.Icons.SCHOOL, bgcolor="#7AA2F7",
+                                                          icon=ft.Icons.SCHOOL, bgcolor="#0A84FF",
                                                           color=ft.Colors.WHITE),
                                         ft.ElevatedButton("🧭 导图", on_click=open_mm_view,
                                                           icon=ft.Icons.ACCOUNT_TREE),
@@ -7772,7 +7772,7 @@ def main(page: ft.Page):
                                 content=ft.Column(inner_children, spacing=4),
                                 padding=12, border_radius=14, bgcolor=bg_color,
                                 border=ft.border.all(2 if is_highlighted else 1,
-                                                    "#7AA2F7" if is_highlighted else "#4A4A55"),
+                                                    "#0A84FF" if is_highlighted else "#4A4A55"),
                                 on_click=make_show_detail_card(item), ink=True)
                             container.key = str(idx)
                             list_view.controls.append(container)
@@ -7782,7 +7782,7 @@ def main(page: ft.Page):
                     if not list_view.controls:
                         list_view.controls.append(ft.Container(
                             content=ft.Text("  数据加载失败，请检查数据文件", size=16,
-                                            color="#EF5350"), padding=20))
+                                            color="#FF453A"), padding=20))
                     page.update()
 
                 def do_local_search(e=None):
@@ -7796,7 +7796,7 @@ def main(page: ft.Page):
                     _, score_map = weighted_search_errors(subject_items, q)
                     if not score_map:
                         search_status.value = f"❌ 本地没有匹配「{q}」的错题（下方显示全部）"
-                        search_status.color = "#E0AF68"
+                        search_status.color = "#FF9F0A"
                         render_list(None)
                         page.update()
                         return
@@ -7806,25 +7806,25 @@ def main(page: ft.Page):
                     unmatched = [(it, None) for i, it in enumerate(subject_items) if i not in matched_idx]
                     render_list(matched + unmatched, matched_count=len(matched))
                     search_status.value = f"✅ 匹配 {len(matched)} 条（已置顶），其余 {len(unmatched)} 条在下"
-                    search_status.color = "#81C784"
+                    search_status.color = "#30D158"
                     page.update()
 
                 def perform_search(e):
                     query = search_input.value.strip()
                     if not query:
                         search_status.value = "请输入搜索内容"
-                        search_status.color = "#E0AF68"
+                        search_status.color = "#FF9F0A"
                         page.update()
                         return
                     search_status.value = f"⏳ AI 正在分析：{query}"
-                    search_status.color = "#7AA2F7"
+                    search_status.color = "#0A84FF"
                     page.update()
 
                     def do_search():
                         api_key, api_url, api_model, _v = endpoint_for("smart")
                         if not api_key:
                             search_status.value = "❌ 未配置API密钥"
-                            search_status.color = "#EF5350"
+                            search_status.color = "#FF453A"
                             page.update()
                             return
                         # 本地加权预筛：只喂 AI 前 20 条最相关的错题，避免整库塞进超长 prompt
@@ -7871,19 +7871,19 @@ def main(page: ft.Page):
                                                        if item not in highlight_items]
                                         render_list(matched_items + other_items)
                                         search_status.value = f"✅ AI 找到 {len(matched_positions)} 个匹配（已置顶）"
-                                        search_status.color = "#81C784"
+                                        search_status.color = "#30D158"
                                     else:
                                         search_status.value = "❌ 未找到匹配的错题"
-                                        search_status.color = "#E0AF68"
+                                        search_status.color = "#FF9F0A"
                                 else:
                                     search_status.value = "❌ AI未返回有效结果"
-                                    search_status.color = "#EF5350"
+                                    search_status.color = "#FF453A"
                             else:
                                 search_status.value = f"❌ API错误: {resp.status_code}"
-                                search_status.color = "#EF5350"
+                                search_status.color = "#FF453A"
                         except Exception as ex:
                             search_status.value = f"❌ 搜索失败: {str(ex)[:50]}"
-                            search_status.color = "#EF5350"
+                            search_status.color = "#FF453A"
                         page.update()
 
                     threading.Thread(target=do_search, daemon=True).start()
@@ -7892,7 +7892,7 @@ def main(page: ft.Page):
                 render_list()
                 _adv_col = ft.Column([
                     ft.Text("🔍 本地加权搜索（多个词空格分隔）｜AI 深度搜索可选", size=13,
-                            color="#7AA2F7"),
+                            color="#0A84FF"),
                     search_row,
                     ft.Row([ask_ai_btn], spacing=8, wrap=True),
                     _chips_row,
@@ -8276,8 +8276,8 @@ def main(page: ft.Page):
                         card = ft.Container(
                             content=ft.Column([
                                 ft.Text(f"[{i+1}] {orig}", size=13),
-                                ft.Text(f"❌ 错因：{mis}", size=12, color="#EF5350") if mis else ft.Text(""),
-                                ft.Text(f"✅ 正解：{ans}", size=12, color="#81C784") if ans else ft.Text(""),
+                                ft.Text(f"❌ 错因：{mis}", size=12, color="#FF453A") if mis else ft.Text(""),
+                                ft.Text(f"✅ 正解：{ans}", size=12, color="#30D158") if ans else ft.Text(""),
                             ], spacing=3),
                             padding=10, border_radius=10, bgcolor="#1F1F26",
                             border=ft.border.all(1, "#414868"),
@@ -8361,16 +8361,16 @@ def main(page: ft.Page):
 
                 def make_node_widget(title, depth, count, uid="", is_root=False, kind=None, kp=""):
                     box_w, box_h = NODE_W, NODE_H
-                    colors = ["#7AA2F7", "#BB9AF7", "#7DCFFF", "#9ECE6A", "#FF9E64", "#F7768E"]
+                    colors = ["#0A84FF", "#5AC8FA", "#7DCFFF", "#30D158", "#FF9E64", "#F7768E"]
                     is_hl = (not is_root) and view_state.get("hl") and view_state["hl"] == uid
                     if is_root:
-                        bg, border, fg = "#414868", "#7AA2F7", "#FFFFFF"
+                        bg, border, fg = "#414868", "#0A84FF", "#FFFFFF"
                     elif kind == "notes":
                         bg, border, fg = "#1F2A22", "#4DB6AC", "#A7E8DC"   # 笔记层：绿色
                     elif kind == "errors":
                         bg, border, fg = "#2A1F22", "#F7768E", "#FFB3C1"  # 错题层：玫红
                     else:
-                        bg, border, fg = "#1A1B26", colors[min(depth, len(colors) - 1)], "#E0E3F0"
+                        bg, border, fg = "#1C1C1E", colors[min(depth, len(colors) - 1)], "#E0E3F0"
                     badge = (f"  ·{count}个" if kind == "group" else f"  ·{count}题") if count else ""
                     if is_hl:
                         border, fg = "#FFD54F", "#FFECB3"
@@ -8783,7 +8783,7 @@ def main(page: ft.Page):
                 CATEGORIES = ["全部", "开头", "转折", "结尾", "观点", "举例", "读后续写", "其他"]
                 category_colors = {"开头": "#1A2840", "转折": "#3A2A18", "结尾": "#1A2E1A",
                                    "观点": "#3A1A28", "举例": "#2E1A3A", "读后续写": "#1A2E3A",
-                                   "其他": "#24283B"}
+                                   "其他": "#2C2C2E"}
                 search_input = ft.TextField(label="🔍 搜索句子", hint_text="输入关键词...", expand=True)
                 category_dropdown = ft.Dropdown(
                     label="分类", options=[ft.dropdown.Option(c) for c in CATEGORIES],
@@ -8853,14 +8853,14 @@ def main(page: ft.Page):
                         count = max(1, min(count, 20))
                         page.close(dialog)
                         status_text.value = f"⏳ AI正在生成 {count} 个金句..."
-                        status_text.color = "#7AA2F7"
+                        status_text.color = "#0A84FF"
                         page.update()
 
                         def gen_thread():
                             api_key, api_url, api_model, _v = endpoint_for("cheap")
                             if not api_key:
                                 status_text.value = "❌ 未配置API密钥"
-                                status_text.color = "#EF5350"
+                                status_text.color = "#FF453A"
                                 page.update()
                                 return
                             prompt = f"""请为主题 "{topic}" 生成 {count} 个高考英语作文万能金句。
@@ -8893,16 +8893,16 @@ def main(page: ft.Page):
                                             added += 1
                                         refresh_list()
                                         status_text.value = f"✅ 成功添加 {added} 个金句"
-                                        status_text.color = "#81C784"
+                                        status_text.color = "#30D158"
                                     else:
                                         status_text.value = "❌ AI返回格式异常"
-                                        status_text.color = "#EF5350"
+                                        status_text.color = "#FF453A"
                                 else:
                                     status_text.value = f"❌ API错误: {resp.status_code}"
-                                    status_text.color = "#EF5350"
+                                    status_text.color = "#FF453A"
                             except Exception as ex:
                                 status_text.value = f"❌ 失败: {str(ex)[:50]}"
-                                status_text.color = "#EF5350"
+                                status_text.color = "#FF453A"
                             page.update()
 
                         threading.Thread(target=gen_thread, daemon=True).start()
@@ -8944,7 +8944,7 @@ def main(page: ft.Page):
                         translation = s.get("translation", "")
                         favorite = s.get("favorite", False)
                         updated = s.get("updated", s.get("created", ""))
-                        bg_color = category_colors.get(cat, "#24283B")
+                        bg_color = category_colors.get(cat, "#2C2C2E")
                         card = ft.Container(
                             content=ft.Column([
                                 ft.Row([
@@ -8956,7 +8956,7 @@ def main(page: ft.Page):
                                     ft.Row([
                                         ft.IconButton(
                                             icon=ft.Icons.STAR if favorite else ft.Icons.STAR_BORDER,
-                                            icon_color="#E0AF68" if favorite else ft.Colors.GREY_500,
+                                            icon_color="#FF9F0A" if favorite else ft.Colors.GREY_500,
                                             icon_size=20,
                                             on_click=lambda e, sid=sid: (toggle_favorite(sid), refresh_list())),
                                         ft.IconButton(
@@ -8977,7 +8977,7 @@ def main(page: ft.Page):
                             ], spacing=4),
                             padding=10, border_radius=12, bgcolor=bg_color,
                             margin=ft.margin.only(bottom=4),
-                            border=ft.border.all(1, "#E0AF68" if favorite else "#2A2E44"))
+                            border=ft.border.all(1, "#FF9F0A" if favorite else "#2A2E44"))
                         sentence_list.controls.append(card)
                     page.update()
 
@@ -9009,7 +9009,7 @@ def main(page: ft.Page):
 
             def build_function_card_grid(subject):
                 all_cards = [
-                    ("📋", "错题本", "#24283B"),
+                    ("📋", "错题本", "#2C2C2E"),
                     ("📝", "笔记本", "#223A22"),
                 ]
                 cards_config = all_cards[:2]
@@ -9098,9 +9098,9 @@ def main(page: ft.Page):
                         pass
                     _BUILD_ERRORS.append((function_name, str(_ex)))
                     func_content = ft.Column([
-                        ft.Text(f"⚠️ 打开「{function_name}」失败", size=16, color="#EF5350",
+                        ft.Text(f"⚠️ 打开「{function_name}」失败", size=16, color="#FF453A",
                                 weight=ft.FontWeight.BOLD),
-                        ft.Text(str(_ex)[:300], size=13, color="#EF5350", selectable=True),
+                        ft.Text(str(_ex)[:300], size=13, color="#FF453A", selectable=True),
                         ft.Divider(),
                         ft.Text("把下面这段发给开发者即可定位：", size=12, color="#888888"),
                         ft.Text(_tb[-1200:], size=10, color="#9E9E9E", selectable=True),
@@ -9272,7 +9272,7 @@ def main(page: ft.Page):
                                 if sec.get("equations"):
                                     eq_txt = "　".join(e.get("eq", "") for e in sec["equations"])
                                     pt_col.append(ft.Text("方程式：" + eq_txt, size=11,
-                                                          color="#7AA2F7", selectable=True))
+                                                          color="#0A84FF", selectable=True))
                                 _t1 = ft.ExpansionTile(
                                     title=ft.Text(f"{sec.get('section','')}", size=13, color="#D7DBEA"),
                                     controls=[ft.Container(ft.Column(pt_col, spacing=4), padding=ft.Padding(left=8, right=8, top=0, bottom=6))],
@@ -9360,7 +9360,7 @@ def main(page: ft.Page):
                     blocks = []
                     for book in tree.get("books", []):
                         blocks.append(ft.Text(book.get("name", ""), size=17,
-                                              weight=ft.FontWeight.BOLD, color="#7AA2F7"))
+                                              weight=ft.FontWeight.BOLD, color="#0A84FF"))
                         for chap in book.get("chapters", []):
                             blocks.append(ft.Text(chap.get("name", ""), size=14,
                                                   weight=ft.FontWeight.W_600, color="#E8EBF5"))
@@ -9460,7 +9460,7 @@ def main(page: ft.Page):
                         txt = f"（{len(n.get('media') or [])} 张图片笔记）"
                     kids = [ft.Text(txt or "（空笔记）", size=14, color="#D7DBEA", selectable=True)]
                     if n.get("media"):
-                        kids.append(ft.Text(f"📎 {len(n['media'])} 张图", size=11, color="#7AA2F7"))
+                        kids.append(ft.Text(f"📎 {len(n['media'])} 张图", size=11, color="#0A84FF"))
                     kids.append(ft.Text(str(n.get("time", ""))[:16], size=10, color="#6B7280"))
                     return ft.Container(content=ft.Column(kids, spacing=4),
                                         padding=10, border_radius=10, bgcolor="#1B1F2E",
@@ -9475,7 +9475,7 @@ def main(page: ft.Page):
                     if m:
                         kids.append(ft.Text("错因：" + m[:150], size=12, color="#F7768E", selectable=True))
                     if a:
-                        kids.append(ft.Text("答案：" + a[:150], size=12, color="#9ECE6A", selectable=True))
+                        kids.append(ft.Text("答案：" + a[:150], size=12, color="#30D158", selectable=True))
                     kids.append(ft.Text(str(e.get("time", ""))[:16], size=10, color="#6B7280"))
                     return ft.Container(content=ft.Column(kids, spacing=4),
                                         padding=10, border_radius=10, bgcolor="#241A1E",
@@ -9551,7 +9551,7 @@ def main(page: ft.Page):
                                         color="white" if is_selected else "#CCCCCC"),
                         padding=ft.Padding(left=16, top=12, right=16, bottom=12),
                         border_radius=12,
-                        bgcolor="#7AA2F7" if is_selected else "#24283B",
+                        bgcolor="#0A84FF" if is_selected else "#2C2C2E",
                         on_click=lambda e, ss=s: on_subject_selected(ss))
                     subj_buttons.append(btn)
                 return ft.Container(content=ft.Column(subj_buttons, spacing=6), width=100, padding=10)
@@ -9643,7 +9643,7 @@ def main(page: ft.Page):
                     api_key, api_url, api_model, _v = endpoint_for("smart")
                     if not api_key:
                         target.value = "❌ 未配置 API 密钥"
-                        target.color = "#EF5350"
+                        target.color = "#FF453A"
                         page.update()
                         return
                     try:
@@ -9658,10 +9658,10 @@ def main(page: ft.Page):
                             target.color = "#FFFFFF"
                         else:
                             target.value = f"❌ API错误：{resp.status_code}"
-                            target.color = "#EF5350"
+                            target.color = "#FF453A"
                     except Exception as ex:
                         target.value = f"❌ 请求失败：{str(ex)}"
-                        target.color = "#EF5350"
+                        target.color = "#FF453A"
                     page.update()
 
                 threading.Thread(target=do_generate, daemon=True).start()
@@ -9826,7 +9826,7 @@ def main(page: ft.Page):
                     api_key, api_url, api_model, _v = get_api_endpoint()
                     if not api_key:
                         test_conn_result.value = "❌ 未配置API密钥"
-                        test_conn_result.color = "#EF5350"
+                        test_conn_result.color = "#FF453A"
                         page.update()
                         return
                     try:
@@ -9844,20 +9844,20 @@ def main(page: ft.Page):
                             content = resp.json().get("choices", [{}])[0].get("message", {}).get("content", "")
                             if content.strip():
                                 test_conn_result.value = f"✅ 连接成功！返回：{content.strip()}"
-                                test_conn_result.color = "#81C784"
+                                test_conn_result.color = "#30D158"
                             else:
                                 test_conn_result.value = "⚠️ 连接成功但返回为空"
-                                test_conn_result.color = "#E0AF68"
+                                test_conn_result.color = "#FF9F0A"
                         else:
                             _body = (resp.text or "")[:80].replace("\n", " ")
                             test_conn_result.value = f"❌ 连接失败 (HTTP {resp.status_code}) {_body}"
-                            test_conn_result.color = "#EF5350"
+                            test_conn_result.color = "#FF453A"
                     except requests.exceptions.Timeout:
                         test_conn_result.value = "❌ 连接超时"
-                        test_conn_result.color = "#EF5350"
+                        test_conn_result.color = "#FF453A"
                     except Exception as ex:
                         test_conn_result.value = f"❌ 异常: {str(ex)[:50]}"
-                        test_conn_result.color = "#EF5350"
+                        test_conn_result.color = "#FF453A"
                     page.update()
 
                 threading.Thread(target=_test, daemon=True).start()
@@ -9880,13 +9880,13 @@ def main(page: ft.Page):
                 if not todo:
                     show_toast("✅ 所有错题标签都已打好", "green")
                     retag_status.value = "✅ 无需重打"
-                    retag_status.color = "#81C784"
+                    retag_status.color = "#30D158"
                     page.update()
                     return
                 total = len(todo)
                 retag_state["running"] = True
                 retag_status.value = f"⏳ 排队中：共 {total} 条待重打"
-                retag_status.color = "#7AA2F7"
+                retag_status.color = "#0A84FF"
                 page.update()
 
                 def do_retag():
@@ -9915,7 +9915,7 @@ def main(page: ft.Page):
                     finally:
                         retag_state["running"] = False
                     retag_status.value = f"✅ 完成：成功 {done} 条，失败 {fail} 条"
-                    retag_status.color = "#81C784"
+                    retag_status.color = "#30D158"
                     page.update()
                     show_toast(f"批量重打完成：成功 {done}，失败 {fail}", "green")
 
@@ -9935,7 +9935,7 @@ def main(page: ft.Page):
                     content_children.append(ft.Text("📊 错因分布", size=15,
                                                     weight=ft.FontWeight.BOLD))
                     max_count = max(error_types.values())
-                    color_map = {"计算错误": "#EF5350", "概念不清": "#FFA726",
+                    color_map = {"计算错误": "#FF453A", "概念不清": "#FFA726",
                                  "审题偏差": "#AB47BC", "公式遗忘": "#42A5F5",
                                  "方法错误": "#26A69A", "其他": "#78909C"}
                     for et, count in sorted(error_types.items(), key=lambda x: x[1], reverse=True):
@@ -9957,7 +9957,7 @@ def main(page: ft.Page):
                         level = info.get("level", 0.3)
                         events_count = info.get("events", 0)
                         summary = info.get("summary", "")[:40]
-                        bar_color = "#EF5350" if level < 0.4 else ("#FFA726" if level < 0.7 else "#81C784")
+                        bar_color = "#FF453A" if level < 0.4 else ("#FFA726" if level < 0.7 else "#30D158")
                         content_children.append(
                             ft.Text(f"{kp}（{events_count}次，掌握 {level:.0%}）", size=13))
                         content_children.append(
@@ -10039,7 +10039,7 @@ def main(page: ft.Page):
                     ft.Divider(height=1, color=ft.Colors.GREY_700),
                 ]
                 max_count = max([c for _, c in error_counts.items()]) if error_counts else 1
-                color_map = {"语文": "#A9B1D6", "数学": "#EF5350", "英语": "#81C784",
+                color_map = {"语文": "#A9B1D6", "数学": "#FF453A", "英语": "#30D158",
                              "物理": "#BA68C8", "化学": "#FFA726", "生物": "#4DB6AC",
                              "历史": "#FFD54F", "政治": "#F06292", "地理": "#4DD0E1"}
                 for subject, count in sorted_subjects:
@@ -10097,14 +10097,14 @@ def main(page: ft.Page):
                         zp = make_backup_zip()
                         ok, code = dav_upload(zp, cfg)
                         dav_status.value = ("✅ 已上传到坚果云" if ok else f"❌ 上传失败（HTTP {code}）")
-                        dav_status.color = "#81C784" if ok else "#EF5350"
+                        dav_status.color = "#30D158" if ok else "#FF453A"
                         try:
                             os.remove(zp)
                         except BaseException:
                             pass
                     except Exception as ex:
                         dav_status.value = f"❌ 上传异常：{str(ex)[:60]}"
-                        dav_status.color = "#EF5350"
+                        dav_status.color = "#FF453A"
                     try:
                         page.update()
                     except BaseException:
@@ -10128,13 +10128,13 @@ def main(page: ft.Page):
                         if ok:
                             dav_status.value = (f"✅ 已下载 {int(info/1024)}KB 到 data 目录，"
                                                 f"再用上面的「覆盖恢复」选择它")
-                            dav_status.color = "#81C784"
+                            dav_status.color = "#30D158"
                         else:
                             dav_status.value = f"❌ 下载失败（HTTP {info}）"
-                            dav_status.color = "#EF5350"
+                            dav_status.color = "#FF453A"
                     except Exception as ex:
                         dav_status.value = f"❌ 下载异常：{str(ex)[:60]}"
-                        dav_status.color = "#EF5350"
+                        dav_status.color = "#FF453A"
                     try:
                         page.update()
                     except BaseException:
@@ -10145,7 +10145,7 @@ def main(page: ft.Page):
 
             # ---------- 手环背单词 操控中心 ----------
             band_status = ft.Text("", size=13, color=ft.Colors.GREY_500)
-            band_sync_status = ft.Text("", size=13, color="#E0AF68")
+            band_sync_status = ft.Text("", size=13, color="#FF9F0A")
             band_http_status = ft.Text("🔌 本地同步服务：未启动", size=13, color=ft.Colors.GREY_500)
             band_http_btn = ft.ElevatedButton(
                 "🔗 启动本地同步", icon=ft.Icons.SENSOR_DOOR,
@@ -10170,10 +10170,10 @@ def main(page: ft.Page):
                 n = count_unsynced_words()
                 if n > 0:
                     band_sync_status.value = f"⚠ 有 {n} 个新增单词尚未同步到手环"
-                    band_sync_status.color = "#E0AF68"
+                    band_sync_status.color = "#FF9F0A"
                 else:
                     band_sync_status.value = "✅ 单词本与手环已同步"
-                    band_sync_status.color = "#81C784"
+                    band_sync_status.color = "#30D158"
                 page.update()
 
             def on_band_sync_new_words(e):
@@ -10201,7 +10201,7 @@ def main(page: ft.Page):
                     band_http_btn.text = "🔗 停止本地同步"
                     band_http_status.value = (f"🟢 服务运行中：http://127.0.0.1:{BAND_HTTP_PORT}"
                                               f"\n伴生App「池鱼手环同步」可直连，收回记录自动回传")
-                    band_http_status.color = "#81C784"
+                    band_http_status.color = "#30D158"
                 else:
                     band_http_btn.text = "🔗 启动本地同步"
                     band_http_status.value = "🔌 本地同步服务：未启动"
@@ -10262,7 +10262,7 @@ def main(page: ft.Page):
                     payload = build_band_wordlist(band_scope.value or "due", count)
                 except Exception as ex:
                     band_status.value = f"❌ 生成词表失败：{ex}"
-                    band_status.color = "#EF5350"
+                    band_status.color = "#FF453A"
                     page.update()
                     return
                 n = len(payload["words"])
@@ -10280,10 +10280,10 @@ def main(page: ft.Page):
                             with open(fallback, "w", encoding="utf-8") as f:
                                 json.dump(payload, f, ensure_ascii=False)
                             band_status.value = f"✅ 已生成 {n} 词：{fallback}"
-                        band_status.color = "#81C784"
+                        band_status.color = "#30D158"
                     except Exception as ex:
                         band_status.value = f"❌ 导出失败：{ex}"
-                        band_status.color = "#EF5350"
+                        band_status.color = "#FF453A"
                     page.update()
 
                 threading.Thread(target=do_save, daemon=True).start()
@@ -10369,10 +10369,10 @@ def main(page: ft.Page):
                         backup_status.value = (f"✅ 备份成功：错题 {manifest['errors']} · 笔记 "
                                                f"{manifest['notes']} · 单词 {manifest['vocab']} · "
                                                f"金句 {manifest['sentences']}\n{zip_path}")
-                        backup_status.color = "#81C784"
+                        backup_status.color = "#30D158"
                     except Exception as ex:
                         backup_status.value = f"❌ 备份失败：{str(ex)[:80]}"
-                        backup_status.color = "#EF5350"
+                        backup_status.color = "#FF453A"
                     page.update()
 
                 threading.Thread(target=do_backup, daemon=True).start()
@@ -10382,7 +10382,7 @@ def main(page: ft.Page):
                     return
                 if app_state["busy"]:
                     backup_status.value = f"⏳ 正在「{app_state['busy']}」，先等它跑完"
-                    backup_status.color = "#E0AF68"
+                    backup_status.color = "#FF9F0A"
                     page.update()
                     return
                 zip_path = e.files[0].path
@@ -10458,7 +10458,7 @@ def main(page: ft.Page):
                         shutil.rmtree(tmp_dir, ignore_errors=True)
                         _vocab_cache["data"] = None   # 词库缓存失效，重启后从新数据重新加载
                         backup_status.value = f"✅ 恢复成功！恢复前数据已自动备份到：\n{_bak_zip}\n（建议重启应用）"
-                        backup_status.color = "#81C784"
+                        backup_status.color = "#30D158"
                     except Exception as ex:
                         if _cleared and tmp_dir and os.path.isdir(tmp_dir):
                             # 现网已被清空，tmp_dir 是唯一数据副本：必须保留，并把路径写进提示
@@ -10469,7 +10469,7 @@ def main(page: ft.Page):
                             backup_status.value = f"❌ 恢复失败（原数据未受影响）：{str(ex)[:80]}"
                             if tmp_dir and os.path.isdir(tmp_dir):
                                 shutil.rmtree(tmp_dir, ignore_errors=True)
-                        backup_status.color = "#EF5350"
+                        backup_status.color = "#FF453A"
                     finally:
                         app_state["busy"] = None
                         page.update()
@@ -10481,7 +10481,7 @@ def main(page: ft.Page):
                     return
                 if app_state["busy"]:
                     backup_status.value = f"⏳ 正在「{app_state['busy']}」，先等它跑完"
-                    backup_status.color = "#E0AF68"
+                    backup_status.color = "#FF9F0A"
                     page.update()
                     return
                 zip_path = e.files[0].path
@@ -10495,7 +10495,7 @@ def main(page: ft.Page):
                         stats, err = merge_restore_from_zip(zip_path)
                         if err:
                             backup_status.value = f"❌ 合并失败：{err[:80]}"
-                            backup_status.color = "#EF5350"
+                            backup_status.color = "#FF453A"
                         else:
                             backup_status.value = (
                                 f"✅ 合并完成！新增 错题 {stats['errors']} · 笔记 {stats['notes']} · "
@@ -10503,7 +10503,7 @@ def main(page: ft.Page):
                                 f"事件 {stats['events']} · 图片 {stats['images']}"
                                 f"（请重新进入错题本查看）"
                             )
-                            backup_status.color = "#81C784"
+                            backup_status.color = "#30D158"
                     finally:
                         app_state["busy"] = None
                     page.update()
@@ -10639,10 +10639,10 @@ def main(page: ft.Page):
                     _lan_status.value = ("✅ 服务已开启：电脑 IP = %s，端口 %s\n"
                                          "手机连同一 Wi-Fi → 填这个 IP → 点「连接电脑同步」"
                                          % (r["ip"], r["port"]))
-                    _lan_status.color = "#81C784"
+                    _lan_status.color = "#30D158"
                 except Exception as ex:
                     _lan_status.value = f"❌ 开启失败：{str(ex)[:60]}"
-                    _lan_status.color = "#EF5350"
+                    _lan_status.color = "#FF453A"
                 page.update()
 
             def _lan_stop(e=None):
@@ -10700,7 +10700,7 @@ def main(page: ft.Page):
                                 pass
                             _lan_status.value = ("✅ 已同步：从电脑拿到 %d 条，本地共 %d 条"
                                                  % (r["pulled"]["added"], r["pulled"]["total"]))
-                            _lan_status.color = "#81C784"
+                            _lan_status.color = "#30D158"
                             try:
                                 _lan_host_input.visible = False
                             except BaseException:
@@ -10717,7 +10717,7 @@ def main(page: ft.Page):
                                          "错误：%s\n"
                                          "检查：①电脑开着 ②同一个 Wi-Fi ③电脑防火墙"
                                          % (my_ip or "未知", tried or "—", via or "—", last_err))
-                    _lan_status.color = "#EF5350"
+                    _lan_status.color = "#FF453A"
                     try:
                         _lan_host_input.visible = True
                         page.update()
@@ -10814,7 +10814,7 @@ def main(page: ft.Page):
                 _lan_auto_sw,
                 ft.ElevatedButton("🔄 立即同步一次", icon=ft.Icons.SYNC,
                                   on_click=lambda e: _lan_sync(e),
-                                  bgcolor="#7AA2F7", color="#0B0D14"),
+                                  bgcolor="#0A84FF", color="#FFFFFF"),
                 _lan_status,
                 ft.Container(height=20),
             ], spacing=20, scroll=ft.ScrollMode.AUTO,
@@ -11026,14 +11026,14 @@ def main(page: ft.Page):
                 # 液态玻璃底色：深蓝黑渐变（iOS 动态壁纸质感）
                 ft.Container(expand=True, gradient=ft.LinearGradient(
                     begin=ft.alignment.top_left, end=ft.alignment.bottom_right,
-                    colors=["#12121C", "#16161E", "#0E0E16"])),
+                    colors=["#000000", "#0A0A0C", "#000000"])),
                 # 右上蓝紫柔光 + 左下紫光晕（模拟液态玻璃反射）
                 ft.Container(expand=True, gradient=ft.RadialGradient(
                     center=ft.alignment.top_right, radius=1.5,
-                    colors=["#441A2B5E", "#00000000"])),
+                    colors=["#330A84FF", "#00000000"])),
                 ft.Container(expand=True, gradient=ft.RadialGradient(
                     center=ft.alignment.bottom_left, radius=1.2,
-                    colors=["#22BB9AF7", "#00000000"])),
+                    colors=["#145AC8FA", "#00000000"])),
             ], expand=True)
             page.add(ft.Stack([
                 _gradient_bg,
@@ -11046,7 +11046,7 @@ def main(page: ft.Page):
 
     except Exception as e:
         page.controls.clear()
-        page.add(ft.Text(f"❌ 启动出错: {str(e)}", color="#EF5350"))
+        page.add(ft.Text(f"❌ 启动出错: {str(e)}", color="#FF453A"))
         page.add(ft.Text(f"详细错误:\n{traceback.format_exc()}", size=12, selectable=True))
         page.update()
         print("=== 启动异常 ===")
