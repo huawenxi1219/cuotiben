@@ -2680,13 +2680,14 @@ class H(BaseHTTPRequestHandler):
                                 break
                     if not printer:
                         printer = "Xiaomi Inkjet 192.168.1.9"
+                    _dry = bool(obj.get("dry")) if isinstance(obj, dict) else False
                     try:
                         html, _r = _doc_html(q2, page_code=code)
                         pngs, tmpd = _html_to_pngs(html)
                         if not pngs:
                             self._json({"ok": False, "error": "页面渲染失败"}, 500)
                             return
-                        n = _print_pngs(pngs, printer)
+                        n = len(pngs) if _dry else _print_pngs(pngs, printer)
                         os.makedirs(_PAGES_DIR, exist_ok=True)
                         snap = os.path.join(_PAGES_DIR, code + ".html")
                         with io.open(snap, "w", encoding="utf-8") as f:
@@ -2695,8 +2696,10 @@ class H(BaseHTTPRequestHandler):
                         rec = {"code": code, "subject": subject, "letter": _page_letter(subject),
                                "no": int(d.get("no") or 0), "ids": [_key(e) for e in rows],
                                "count": len(rows), "created": now,
-                               "printed": 1, "last_printed": now, "prints": [now],
-                               "printer": printer}
+                               "printed": 0 if _dry else 1,
+                               "last_printed": "" if _dry else now,
+                               "prints": [] if _dry else [now],
+                               "printer": "" if _dry else printer}
                         pages = [x for x in _load_pages() if x.get("code") != code] + [rec]
                         _save_pages(pages)
                         allrows = _errs()
@@ -2707,7 +2710,7 @@ class H(BaseHTTPRequestHandler):
                         _save_errs(allrows)
                         _save_draft({})
                         self._json({"ok": True, "code": code, "pages": n, "printer": printer,
-                                    "count": len(rows), "record": rec})
+                                    "count": len(rows), "record": rec, "dry": _dry})
                     except BaseException as ex:
                         self._json({"ok": False, "error": str(ex)[:300]}, 500)
                 elif p == "/api/page/reprint":

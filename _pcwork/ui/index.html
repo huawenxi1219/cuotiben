@@ -288,12 +288,13 @@ tr.row:hover td{background:var(--panel2)}
     <div class="nav-item active" data-view="errors"><span class="ico">📋</span>错题本</div>
     <div class="nav-item" data-view="notes"><span class="ico">📓</span>笔记本</div>
     <div class="nav-item" data-view="import"><span class="ico">📷</span>拍照导入</div>
-    <div class="nav-item" data-view="pages"><span class="ico">🖨</span>排版打印</div>
+    <div class="nav-item" data-view="pages"><span class="ico">📖</span>电子错题本</div>
     <div class="nav-item" data-view="sync"><span class="ico">🔗</span>导入 / 导出</div>
   </nav>
   <div class="side-stat">
     共 <b id="statTotal">0</b> 道错题<br>
     <span id="statSubj">—</span>
+    <div style="margin-top:6px;font-size:10px;color:#4A5068">工作台 v2.0</div>
   </div>
 </aside>
 
@@ -560,42 +561,47 @@ tr.row:hover td{background:var(--panel2)}
     </div>
   </section>
 
-  <!-- 排版打印（页面制） -->
+  <!-- 电子错题本（PC） -->
   <section class="view" id="view-pages">
     <div class="print-grid">
       <div class="panel pg-left">
         <div class="pg-head">
-          <h3>当前页 <span id="pgCode" class="no">新页</span></h3>
+          <h3>📖 电子错题本 <span id="pgArchCount" class="pg-count">0</span></h3>
+          <span style="font-size:11px;color:var(--muted)">选一页 → 打印</span>
+        </div>
+        <input id="pgFind" placeholder="搜页码 / 学科，如 A01" oninput="pgLoadPages()" aria-label="搜索电子错题本">
+        <div id="pgArch" class="pg-pool"></div>
+
+        <div class="pg-sect" style="margin-top:16px">
+          <label>✏️ 新建一页</label>
+          <span style="font-size:11px;color:var(--muted)">从错题池点题加入</span>
+        </div>
+        <div class="pg-head">
+          <h3 style="font-size:13px">当前 <span id="pgCode" class="no">新页</span></h3>
           <span id="pgPill" class="pg-pill">空白页</span>
         </div>
         <div id="pgSummary" class="print-summary"></div>
         <div class="toolbar pg-toolbar">
-          <button type="button" class="btn primary pg-main" style="flex:1" id="pgPrintBtn" onclick="pgPrint()">🖨 打印本页</button>
+          <button type="button" class="btn primary pg-main" style="flex:1" id="pgPrintBtn" onclick="pgPrint()">🖨 保存并打印本页</button>
+          <button type="button" class="btn" id="pgSaveBtn" onclick="pgSaveOnly()" title="不打印，只存进电子错题本">💾 只保存</button>
           <button type="button" class="btn ghost" id="pgClearBtn" onclick="pgClear()">清空</button>
         </div>
         <div id="pgCur" class="pg-cur"></div>
 
         <div class="pg-sect">
-          <label for="pgSearch">未归档错题 <span id="pgPoolCount" class="pg-count">0</span></label>
+          <label for="pgSearch">错题池（未入册） <span id="pgPoolCount" class="pg-count">0</span></label>
           <span style="font-size:11px;color:var(--muted)">点一下加入本页</span>
         </div>
         <div class="pg-chips" id="pgChips"></div>
-        <input id="pgSearch" placeholder="搜题干 / 错因 / 题号…" oninput="pgRenderPool()" aria-label="搜索未归档错题">
+        <input id="pgSearch" placeholder="搜题干 / 错因 / 题号…" oninput="pgRenderPool()" aria-label="搜索错题池">
         <div id="pgPool" class="pg-pool"></div>
-
-        <div class="pg-sect">
-          <label for="pgFind">页面存档 <span id="pgArchCount" class="pg-count">0</span></label>
-          <span style="font-size:11px;color:var(--muted)">搜页码，如 A01</span>
-        </div>
-        <input id="pgFind" placeholder="A01 / 数学" oninput="pgLoadPages()" aria-label="搜索页面存档">
-        <div id="pgArch" class="pg-pool"></div>
       </div>
       <div class="preview-wrap">
         <div class="preview-bar">
           <span>A4 · 210 × 297 mm · 单面</span>
           <span id="pgHint" style="color:#FFB74D"></span>
         </div>
-        <iframe id="pgFrame" src="about:blank" title="当前页 A4 预览"></iframe>
+        <iframe id="pgFrame" src="about:blank" title="A4 预览"></iframe>
       </div>
     </div>
   </section>
@@ -1122,8 +1128,8 @@ function switchView(name) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   const v = document.getElementById('view-' + name);
   if (v) v.classList.add('active');
-  const titles = { errors: '错题本', notes: '笔记本', import: '拍照导入', print: '排版打印', pages: '排版打印', sync: '导出 / 导入 / 合并' };
-  const hints = { errors: '点击任意一行可编辑', notes: '随手记，按学科归档', import: '照片拖进来 → 填内容 → 保存', print: '左边调设置，右边实时看效果', pages: '一张一张：空白页 + 左侧选题 → 打印本页', sync: '不联网：手机导出 zip → 电脑一键导入合并' };
+  const titles = { errors: '错题本', notes: '笔记本', import: '拍照导入', print: '排版打印', pages: '电子错题本', sync: '导出 / 导入 / 合并' };
+  const hints = { errors: '点击任意一行可编辑', notes: '随手记，按学科归档', import: '照片拖进来 → 填内容 → 保存', print: '左边调设置，右边实时看效果', pages: '电子错题本：选一页 → 打印；或新建一页从错题池排', sync: '不联网：手机导出 zip → 电脑一键导入合并' };
   document.getElementById('viewTitle').textContent = titles[name] || '';
   document.getElementById('viewHint').textContent = hints[name] || '';
   if (name === 'print') refreshPreview();
@@ -1271,6 +1277,19 @@ async function pgPrint() {
   finally { PG.busy = false; pgSetBusy(false); }
 }
 
+async function pgSaveOnly() {
+  if (PG.busy) return;
+  if (!PG.draft || !PG.draft.count) { toast('本页还是空的，先从左边加题'); return; }
+  PG.busy = true; pgSetBusy(true);
+  toast('正在保存到电子错题本…');
+  try {
+    const j = await (await fetch('/api/page/print', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dry: true }) })).json();
+    if (j.ok) { toast('已保存 ' + j.code + ' 到电子错题本'); await loadState(); await pgLoad(); }
+    else toast('保存失败：' + (j.error || ''));
+  } catch (e) { toast('保存失败：' + e.message); }
+  finally { PG.busy = false; pgSetBusy(false); }
+}
+
 async function pgLoadPages() {
   const q = ($('pgFind').value || '').trim();
   try {
@@ -1284,11 +1303,11 @@ async function pgLoadPages() {
          <div class="meta">已打印 ${p.printed || 0} 次 · 最近 ${pgEsc(p.last_printed || '—')}</div>
          <div class="btns">
            <a class="pg-chip" target="_blank" rel="noopener" href="/page/${encodeURIComponent(p.code)}">查看</a>
-           <button type="button" class="pg-chip" onclick="pgReprint('${p.code}')">重打</button>
+           <button type="button" class="pg-chip" style="border-color:#3B5A9A;color:#BBD0FF;font-weight:600" onclick="pgReprint('${p.code}')">🖨 打印这一页</button>
            <button type="button" class="pg-chip" onclick="pgCopy('${p.code}')">复制为新页</button>
          </div>
        </div>`).join('')
-      : '<div class="pg-empty">' + (q ? '没搜到这个页码。' : '还没有打印存档的页面。') + '</div>';
+      : '<div class="pg-empty">' + (q ? '没搜到这个页码。' : '电子错题本还是空的——在下面「新建一页」里排好一页，打印后就会存进来。') + '</div>';
   } catch (e) {}
 }
 

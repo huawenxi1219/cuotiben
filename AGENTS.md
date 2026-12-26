@@ -41,3 +41,26 @@ Apple Human Interface Guidelines 语料已从 GitHub 下载到本地：
 - 接口：`/api/page/current`、`/api/page/add`、`/api/page/remove`、`/api/page/print`、`/api/page/reprint`、`/api/page/copy`、`/api/pages`、`/page/<code>`；手机 `/m`（查看/搜索）、`/phone`（拍照）、`/mb`（手机排版：加题/移除/上下移/预览/触发电脑打印/存档）
 - 测试：用 `_run_safe.py` 跑（会备份/还原真实数据），别直接跑会改真实数据的脚本；**不要向真实打印机发测试任务**（用 `__test__` 假打印机）
 - 图片/OCR：`data/pc_ai.json` 里的 key；服务重启：`pythonw.exe _pcwork\watchdog.py`
+
+
+## 4. 智能体直接操作错题本（用户授权）
+
+用户希望不用一个个点：说一句（例："把数学-001~004 排成一页 A05 并打印"），我直接调接口完成。
+
+PC 工作台 HTTP API：`http://127.0.0.1:8766`
+- `GET /api/state` → `errors[]`（`id` 形如 `eid:<event_id>`、`code` 科学-001、`title/subject/mistake/idea/answer/page_code/printed`）
+- `GET /api/pages` → 电子错题本页列表（`code, subject, count, printed, last_printed, ids`）
+- `GET /api/page/current` → 当前草稿页
+- `POST /api/page/add {"id":"eid:..."}` → 加入当前页（超一页会 400 提示"放满了"）
+- `POST /api/page/remove {"id":...}` / `POST /api/page/clear {}`
+- `POST /api/page/print {"dry":true}` → **只保存到电子错题本（不打印）**；带 `printer` → 打印并存档
+- `POST /api/page/reprint {"code":"A01"}` → 打印电子错题本里的某一页（打印次数 +1）
+- `POST /api/page/copy {"code":"A01"}` → 复制为新草稿页
+- `GET /page/A01` → 该页快照 HTML
+
+PowerShell 例子：
+```powershell
+$b = @{id='eid:xxx'} | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8766/api/page/add -ContentType 'application/json' -Body $b
+```
+可用 `_pcwork/agent_ops.py`（见下）做批量：`python _pcwork/agent_ops.py list-pages` / `new-page 数学-001,数学-002` / `print-page A01`。
