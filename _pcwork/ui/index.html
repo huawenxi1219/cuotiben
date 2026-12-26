@@ -276,6 +276,169 @@ tr.row:hover td{background:var(--panel2)}
   padding:12px 18px;border-radius:12px;color:var(--text);opacity:0;transform:translateY(8px);
   transition:.2s;z-index:99}
 .toast.on{opacity:1;transform:none}
+
+/* ===================== Apple HIG 风格层（v3.0） =====================
+   依据 _design_rules/apple-hig：清晰层级、克制配色、8pt 栅格、
+   44px 点击区、可读对比度、一致圆角、明确焦点态、轻微动效。 */
+:root{
+  --bg:#000000; --panel:#1C1C1E; --panel2:#2C2C2E; --line:rgba(255,255,255,.09);
+  --text:#F5F5F7; --muted:#98989F; --accent:#0A84FF; --green:#30D158;
+  --red:#FF453A; --amber:#FF9F0A; --radius:18px;
+  --label2:#98989F; --fill:rgba(255,255,255,.075); --fill2:rgba(255,255,255,.13);
+  --sep:rgba(255,255,255,.08);
+}
+html,body{background:#000}
+body{
+  background:radial-gradient(1200px 700px at 78% -12%, rgba(10,132,255,.13), transparent 62%),
+             radial-gradient(900px 600px at -5% 110%, rgba(94,92,230,.10), transparent 58%), #000;
+  color:var(--text);
+  font:14.5px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;
+  letter-spacing:-.01em;
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:rgba(10,132,255,.45);color:#fff}
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+*::-webkit-scrollbar-track{background:transparent}
+
+/* 侧栏 */
+aside{
+  background:rgba(28,28,30,.62);backdrop-filter:blur(24px) saturate(1.5);
+  -webkit-backdrop-filter:blur(24px) saturate(1.5);
+  border-right:1px solid rgba(255,255,255,.07);padding:22px 12px;gap:4px;
+}
+.brand{padding:4px 8px 20px;gap:11px}
+.logo{width:36px;height:36px;border-radius:11px;background:linear-gradient(160deg,#0A84FF,#5AC8FA);
+  font-size:17px;color:#fff;box-shadow:0 2px 10px rgba(10,132,255,.35)}
+.brand b{font-size:16px;letter-spacing:0;font-weight:600}
+.brand span{font-size:11px;letter-spacing:.2px;color:var(--muted)}
+nav{gap:2px}
+.nav-item{min-height:44px;padding:10px 12px;border-radius:11px;font-size:14px;font-weight:500;
+  color:var(--label2);transition:background .18s ease,color .18s ease}
+.nav-item:hover{background:rgba(255,255,255,.06);color:var(--text)}
+.nav-item.active{background:rgba(10,132,255,.20);color:#fff;box-shadow:none;font-weight:600}
+.nav-item .ico{width:20px;font-size:15px}
+.side-stat{border:1px solid rgba(255,255,255,.07);border-radius:16px;background:rgba(255,255,255,.035);
+  padding:14px;font-size:12px;line-height:1.8;color:var(--label2)}
+.side-stat b{font-size:22px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+
+/* 顶栏 */
+header{height:56px;padding:0 28px;background:rgba(0,0,0,.52);backdrop-filter:blur(24px) saturate(1.4);
+  border-bottom:1px solid rgba(255,255,255,.07)}
+header h1{font-size:20px;font-weight:700;letter-spacing:-.02em}
+header .hint{font-size:12.5px;color:var(--label2)}
+.view{padding:22px 28px 44px}
+
+/* 按钮：iOS 填充/浅填充/无边框三档，无渐变无发光 */
+.btn{min-height:36px;padding:8px 16px;border-radius:11px;border:1px solid transparent;
+  background:var(--fill);color:var(--text);font-size:13.5px;font-weight:500;font-family:inherit;
+  cursor:pointer;transition:background .18s ease,transform .12s ease,border-color .18s ease}
+.btn:hover{background:var(--fill2)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);color:#fff;border:none;font-weight:600;box-shadow:none}
+.btn.primary:hover{background:#0077E6;filter:none}
+.btn.green{background:var(--green);color:#00300F;border:none;font-weight:600;box-shadow:none}
+.btn.ghost{background:transparent;border-color:rgba(255,255,255,.14)}
+.btn.ghost:hover{background:rgba(255,255,255,.07)}
+.btn.danger{color:#FF6961;border-color:rgba(255,69,58,.35);background:transparent}
+.btn:disabled{opacity:.4}
+.btn:focus-visible,.chip:focus-visible,.pg-chip:focus-visible,.pg-item:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px}
+
+/* 输入 */
+input[type=text],select,input[type=number],textarea{
+  background:#1C1C1E;border:1px solid rgba(255,255,255,.10);color:var(--text);
+  border-radius:11px;font-family:inherit;font-size:13.5px;outline:none;
+  transition:border-color .18s ease,box-shadow .18s ease}
+input[type=text]{padding:9px 12px;min-height:38px}
+input[type=text]:focus,select:focus,input[type=number]:focus,textarea:focus{
+  border-color:var(--accent);box-shadow:0 0 0 3px rgba(10,132,255,.25)}
+input::placeholder,textarea::placeholder{color:#6E6E73}
+select{min-height:38px;padding:6px 10px}
+
+/* 胶囊筛选 → iOS 分段感 */
+.chip{padding:7px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.08);
+  background:var(--fill);color:var(--text);font-size:13px;font-weight:500;transition:.18s}
+.chip:hover{border-color:rgba(255,255,255,.18);color:#fff}
+.chip.on{background:var(--accent);border-color:transparent;color:#fff;font-weight:600}
+
+/* 表格 → iOS 分组列表 */
+table{border-spacing:0 4px}
+th{font-size:12px;color:var(--label2);font-weight:600;letter-spacing:.02em;padding:0 12px 8px}
+td{background:#1C1C1E;padding:12px 12px;border-top:1px solid var(--sep);border-bottom:1px solid var(--sep)}
+td:first-child{border-left:1px solid var(--sep);border-radius:14px 0 0 14px}
+td:last-child{border-right:1px solid var(--sep);border-radius:0 14px 14px 0}
+tr.row:hover td{background:#2C2C2E}
+tr.row.sel td{background:rgba(10,132,255,.16)}
+.no{color:#FF6961;font-weight:600;font-variant-numeric:tabular-nums}
+.subj{color:var(--accent)}
+.badge{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid transparent;
+  font-weight:600;letter-spacing:.01em}
+.badge.ok{color:#30D158;background:rgba(48,209,88,.14)}
+.badge.warn{color:#FF9F0A;background:rgba(255,159,10,.14)}
+.badge.bad{color:#FF6961;background:rgba(255,69,58,.14)}
+
+/* 面板 / 卡片 */
+.panel{background:var(--panel);border:1px solid rgba(255,255,255,.07);border-radius:var(--radius);padding:18px}
+.panel h3{font-size:13px;color:var(--label2);font-weight:600;letter-spacing:.01em;margin-bottom:10px}
+.err-detail{background:var(--panel);border:1px solid rgba(255,255,255,.07);border-radius:var(--radius);padding:18px}
+.preview-wrap{border:1px solid rgba(255,255,255,.10);border-radius:var(--radius)}
+.preview-bar{height:42px;background:#1C1C1E;color:var(--label2);font-size:12px}
+.dropzone{border:1.5px dashed rgba(255,255,255,.16);border-radius:16px;background:rgba(255,255,255,.02)}
+.dropzone:hover,.dropzone.on{border-color:var(--accent);background:rgba(10,132,255,.08);color:#fff}
+.thumb{border-radius:12px}
+.tray,.imgslot,.duplex-box{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.12);border-radius:12px}
+.note-item{background:var(--panel);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:12px 14px}
+.toast{background:rgba(44,44,46,.96);border:1px solid rgba(255,255,255,.12);border-radius:14px;
+  box-shadow:0 12px 34px rgba(0,0,0,.5);font-size:13.5px;color:var(--text)}
+.side-stat, .pg-pill, .pg-count{font-variant-numeric:tabular-nums}
+
+/* 电子错题本 */
+.print-grid{grid-template-columns:340px 1fr}
+.pg-toolbar{flex-wrap:nowrap}
+.pg-left .btn{white-space:nowrap;padding:8px 12px}
+.pg-left{gap:10px}
+.pg-left h3{font-size:17px;font-weight:700;letter-spacing:-.02em}
+.pg-head h3{font-size:17px}
+.pg-pill{font-size:11.5px;padding:4px 10px;border:1px solid transparent;background:var(--fill);color:var(--label2);font-weight:600}
+.pg-pill.draft{color:#FF9F0A;background:rgba(255,159,10,.14);border-color:transparent}
+.pg-count{background:rgba(255,255,255,.10);color:var(--text);font-size:11px;min-width:22px;height:22px;font-weight:600}
+.pg-left input{min-height:40px;background:#1C1C1E;border:1px solid rgba(255,255,255,.10);border-radius:11px;
+  font-size:13.5px;color:var(--text)}
+.pg-left input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(10,132,255,.25)}
+.pg-left input::placeholder{color:#6E6E73}
+.pg-sect label{font-size:13px;color:var(--text);font-weight:600;letter-spacing:-.01em}
+.pg-sect span{color:var(--label2)!important}
+.pg-item{background:var(--panel);border:1px solid rgba(255,255,255,.07);border-radius:14px;
+  padding:12px 14px;min-height:52px;font-size:13.5px;transition:background .18s,border-color .18s,transform .12s}
+.pg-item:hover{border-color:rgba(10,132,255,.55);background:#242426}
+.pg-item:active{transform:scale(.995)}
+.pg-item.arch:hover{border-color:rgba(255,255,255,.07);background:var(--panel)}
+.pg-item .c{color:var(--accent);font-weight:700;font-size:12.5px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.pg-item .t{color:var(--label2);font-size:12.5px;margin-top:3px}
+.pg-item .meta{color:var(--label2);font-size:11.5px;margin-top:5px}
+.pg-item .btns{gap:8px;margin-top:10px}
+.pg-chip{min-height:32px;padding:0 13px;border-radius:999px;background:var(--fill);
+  border:1px solid transparent;color:var(--text);font-size:12.5px;font-weight:500;transition:.18s}
+.pg-chip:hover{background:var(--fill2);border-color:transparent;color:#fff}
+.pg-chip.on{background:var(--accent);border-color:transparent;color:#fff;font-weight:600}
+.pg-cur .ci{background:#1C1C1E;border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:6px 6px 6px 13px;min-height:44px;font-size:13px}
+.pg-cur .ci .x{min-height:36px;min-width:38px;border-radius:9px;font-size:11.5px}
+.pg-empty{background:transparent;border:1px dashed rgba(255,255,255,.14);border-radius:12px;
+  color:var(--label2);font-size:12.5px;padding:14px}
+.print-summary{background:rgba(10,132,255,.12);border:1px solid rgba(10,132,255,.25);border-radius:12px;
+  padding:10px 12px;color:#D6E9FF;font-size:12.5px;line-height:1.65}
+.print-summary .un{color:#FF9F0A}
+.print-summary .pr{color:var(--label2)}
+.pg-left .btn.pg-main{min-height:44px;font-size:14px;border-radius:12px}
+.pg-left .btn{min-height:40px;border-radius:11px}
+
+/* 手机/导入/同步 页的零碎对齐 */
+.sync-big{background:var(--panel);border:1px solid rgba(255,255,255,.08);border-radius:16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.steps li:before{background:rgba(10,132,255,.2);color:var(--accent)}
+.steps li{border-bottom:1px solid var(--sep)}
+.switch-row{font-size:13.5px}
+a{color:var(--accent)}
 </style>
 </head>
 <body>
