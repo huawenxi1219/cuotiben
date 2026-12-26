@@ -63,4 +63,6 @@ PowerShell 例子：
 $b = @{id='eid:xxx'} | ConvertTo-Json
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8766/api/page/add -ContentType 'application/json' -Body $b
 ```
-可用 `_pcwork/agent_ops.py`（见下）做批量：`python _pcwork/agent_ops.py list-pages` / `new-page 数学-001,数学-002` / `print-page A01`。
+可用 `_pcwork/agent_ops.py` 做批量：`pool`（看错题池）/ `pages`（看电子错题本）/ `new 数学-001 数学-002`（清草稿并从池里取题）/ `add 数学-003` / `save`（只保存不打印）/ `print`（保存并打印当前草稿）/ `print-page A01`（打印电子错题本的某页）。
+
+> 2026-12-26 起：手机端（池鱼Study）**已删除**「错题卡排版」页——手机只管上传/搜索/AI 分类；排版、电子错题本、打印都在 PC 工作台（本页 §3 里提到的 /mb 手机网页版是旧实验，手机 App 里没有排版）。
