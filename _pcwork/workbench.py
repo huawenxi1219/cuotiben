@@ -102,6 +102,25 @@ def measure_lines(text, font, max_w_px):
     return n
 
 
+def _data_uri_imgs_h(urls, tw):
+    """字段照片（data URI）按卡片可用宽度估算打印高度之和（mm）。"""
+    total = 0.0
+    for u in (urls or []):
+        if not isinstance(u, str) or "," not in u:
+            continue
+        try:
+            import base64 as _b64
+            import io as _io
+            from PIL import Image as _PILImage
+            im = _PILImage.open(_io.BytesIO(_b64.b64decode(u.split(",", 1)[1])))
+            w, h = im.size
+            if w > 0:
+                total += min(195.0, tw * h / float(w)) + 3.0
+        except BaseException:
+            pass
+    return total
+
+
 # ---------- 排版 ----------
 class Layout:
     def __init__(self, bind_mm=20, mode="remind", per_page=0):
@@ -202,9 +221,14 @@ class Layout:
                 if key in hide:
                     continue
                 v = e.get(key)
-                if v and str(v).strip():
-                    # 小标题一行 + 间距 + 正文行数
-                    h += 1.6 + self.meta_lh + self._lines_for(str(v), self.meta_px, tw) * self.meta_lh
+                _vimgs = ((e.get("_field_img_urls") or {}).get(key) or [])[:2]
+                if (v and str(v).strip()) or _vimgs:
+                    # 小标题一行 + 间距 + 正文行数（只挂照片、没写字时也要撑出标题+照片）
+                    h += 1.6 + self.meta_lh
+                    if v and str(v).strip():
+                        h += self._lines_for(str(v), self.meta_px, tw) * self.meta_lh
+                    # 这一栏挂的照片（如把“我的作答”字迹挂在「我的理解」）
+                    h += _data_uri_imgs_h(_vimgs, tw)
         fh = e.get("field_h") or {}
         if isinstance(fh, dict):
             for key in ("misstake", "mistake", "idea", "answer"):
@@ -220,6 +244,14 @@ class Layout:
             except BaseException:
                 bh = 0
             h += bh if bh > 0 else 55.0
+        elif isinstance(fh, dict):
+            # 完整版/精简版也支持「草稿留白」：填多少 mm 就在卡片末尾留多少空白
+            try:
+                bh2 = float(fh.get("blank") or 0)
+            except BaseException:
+                bh2 = 0
+            if bh2 > 0:
+                h += bh2
         return (h + 2.0) * self.font_scale
 
     def block_h(self, e, width_mm=None):
@@ -509,17 +541,24 @@ def _block_html(e, mode, lay, left, top, wmm, hmm, interactive):
             if key in hide:
                 continue
             v = e.get(key)
-            if v and str(v).strip():
-                hh = _h(key)
-                st = (" style='min-height:%.1fmm'" % hh) if hh else ""
-                parts.append("<div class='sec'>【%s】</div><div class='val'%s>%s</div>"
-                             % (lab, st, _fmt_multiline(v)))
-                for u in (_fimg.get(key) or [])[:2]:
+            _vimgs = (_fimg.get(key) or [])[:2]
+            if (v and str(v).strip()) or _vimgs:
+                parts.append("<div class='sec'>【%s】</div>" % lab)
+                if v and str(v).strip():
+                    hh = _h(key)
+                    st = (" style='min-height:%.1fmm'" % hh) if hh else ""
+                    parts.append("<div class='val'%s>%s</div>" % (st, _fmt_multiline(v)))
+                for u in _vimgs:
                     parts.append("<img class='qimg' src='%s'>" % u)
     if mode == "question":
         bh = _h("blank", 0.0)
         st = (" style='height:%.1fmm;min-height:%.1fmm'" % (max(bh, 15), max(bh, 15))) if bh else ""
         parts.append("<div class='blank'%s></div>" % st)
+    elif _h("blank", 0.0) > 0:
+        # 完整版/精简版：填了「草稿留白」就在卡片末尾留一块可写字的空白
+        bh = max(_h("blank", 0.0), 10.0)
+        parts.append("<div class='blank' style='height:calc(%.1fmm * var(--fs,1));"
+                     "min-height:calc(%.1fmm * var(--fs,1))'></div>" % (bh, bh))
     cols = e.get("cols")
     inner_cls = "body"
     style = ""
