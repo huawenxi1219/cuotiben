@@ -56,7 +56,7 @@ C_LINE = "#3A3A3C"      # 分割线/描边（iOS 分隔线）
 C_TEXT = "#F5F5F7"      # 主文字
 C_TEXT2 = "#98989F"     # 次文字（iOS 次级标签）
 C_ACCENT = "#0A84FF"    # 强调色（iOS 系统蓝）
-R_CARD = 18             # 卡片圆角
+R_CARD = 20             # 卡片圆角（Apple HIG：大圆角卡片）
 
 
 
@@ -4328,18 +4328,17 @@ def main(page: ft.Page):
 
             # ===== 苹果风 UI 组件 =====
             def u_section(title, icon=None):
-                """分区标题：小号灰色字 + 细线"""
-                return ft.Row([
-                    ft.Text((icon + "  " if icon else "") + title,
-                            size=12, weight=ft.FontWeight.W_600, color=C_TEXT2),
-                    ft.Container(expand=True, height=1, bgcolor=C_LINE),
-                ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+                """分区小标题：iOS 分组风格（灰字，无横线，留出呼吸）"""
+                return ft.Container(
+                    content=ft.Text((icon + "  " if icon else "") + title,
+                                    size=13, weight=ft.FontWeight.W_600, color=C_TEXT2),
+                    padding=ft.Padding(left=6, right=6, top=8, bottom=0))
 
             # 能力探测：旧版 Flet 可能不支持 Container.on_hover / animate_shadow，提前检测避免启动崩溃
             # Flet 0.28 的 Container 没有 animate_shadow，悬停动效不可用，直接关闭
             _HOVER_OK = False
 
-            def u_card(content, padding=18, radius=R_CARD, bg=C_SURF):
+            def u_card(content, padding=20, radius=R_CARD, bg=C_SURF):
                 """统一卡片：实色底 + 1px 细边 + 极轻阴影（不用 blur，省性能也更干净）"""
                 def _on_hover(e):
                     try:
@@ -4397,9 +4396,9 @@ def main(page: ft.Page):
                     expand=True)
 
             home_page = ft.Column([
-                ft.Container(height=26),
-                ft.Text("拍照录题", size=28, weight=ft.FontWeight.W_700, color=C_TEXT),
-                ft.Text("拍下题目，AI 自动读取原文并分析错因", size=13, color=C_TEXT2),
+                ft.Container(height=18),
+                ft.Text("拍照录题", size=34, weight=ft.FontWeight.W_700, color=C_TEXT),
+                ft.Text("拍下题目，AI 自动读取原文并分析错因", size=14.5, color=C_TEXT2),
                 u_card(ft.Column([
                     ft.Row([subj_dd, status_dd, mastery_dd], spacing=12, wrap=True)
                     if not is_mobile else ft.Column([subj_dd, status_dd, mastery_dd], spacing=8),
@@ -4430,9 +4429,9 @@ def main(page: ft.Page):
                     u_primary_btn("保存错题", submit_error, ft.Icons.SAVE),
                     u_primary_btn("批量录题", batch_import, ft.Icons.PHOTO_LIBRARY, color="#30D158"),
                 ], spacing=10),
-                ft.Container(height=18),
-                ft.Text("记笔记", size=28, weight=ft.FontWeight.W_700, color=C_TEXT),
-                ft.Text("随手记录课堂重点与灵感", size=13, color=C_TEXT2),
+                ft.Container(height=22),
+                ft.Text("记笔记", size=34, weight=ft.FontWeight.W_700, color=C_TEXT),
+                ft.Text("随手记录课堂重点与灵感", size=14.5, color=C_TEXT2),
                 u_card(ft.Column([
                     ft.Row([note_subject_dd], spacing=15) if not is_mobile else ft.Column([note_subject_dd]),
                     note_content_input,
@@ -4444,7 +4443,7 @@ def main(page: ft.Page):
                 ft.Container(content=ft.Text(f"池鱼Study v{APP_VERSION}", size=10,
                                                color="#464C60"),
                              alignment=ft.alignment.center),
-            ], spacing=14, scroll=ft.ScrollMode.AUTO,
+            ], spacing=16, scroll=ft.ScrollMode.AUTO,
                horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
 
             AI_SUBJECTS = [("总AI", "🤖"), ("数学", "📐"), ("语文", "📜"), ("英语", "📝"),
@@ -7910,7 +7909,7 @@ def main(page: ft.Page):
 
                 return ft.Column([
                     ft.Row([
-                        ft.Text("📋 错题本", size=18, weight=ft.FontWeight.BOLD, expand=True),
+                        ft.Text("📋 错题本", size=22, weight=ft.FontWeight.W_700, expand=True),
                         ft.Text(f"{len(subject_items)} 道", size=12, color=ft.Colors.GREY_500),
                         _adv_btn,
                     ], vertical_alignment=ft.CrossAxisAlignment.CENTER),
@@ -9040,8 +9039,8 @@ def main(page: ft.Page):
                         }
                     card = ft.Container(
                         content=ft.Column([
-                            ft.Text(icon, size=36),
-                            ft.Text(name, size=16, weight=ft.FontWeight.BOLD),
+                            ft.Text(icon, size=40),
+                            ft.Text(name, size=18, weight=ft.FontWeight.W_700),
                             ft.Text(("词典/考核/生词" if name == "单词本" else
                                      "直达知识点世界树" if name == "思维导图" else
                                      "按学科整理" if name == "错题本" else
@@ -9066,6 +9065,7 @@ def main(page: ft.Page):
                 def go_back(e):
                     nonlocal selected_subject_for_page
                     selected_subject_for_page = subject
+                    subject_page_title.visible = True
                     subject_page_content.content = build_subject_page()
                     page.update()
                 _mm_hl = None
@@ -9107,11 +9107,11 @@ def main(page: ft.Page):
                     ], spacing=8, scroll=ft.ScrollMode.AUTO)
                 full_page = ft.Column([
                     ft.Row([
-                        ft.IconButton(icon=ft.Icons.ARROW_BACK, on_click=go_back),
-                        ft.Text(f"{subject} - {function_name}", size=20,
-                                weight=ft.FontWeight.BOLD),
-                    ]),
-                    ft.Divider(),
+                        ft.IconButton(icon=ft.Icons.ARROW_BACK, icon_size=20,
+                                      on_click=go_back, tooltip="返回"),
+                        ft.Text(function_name, size=17, weight=ft.FontWeight.W_700),
+                        ft.Text(subject, size=13, color=C_TEXT2),
+                    ], spacing=2, vertical_alignment=ft.CrossAxisAlignment.CENTER),
                     ft.Container(content=func_content, expand=True) if func_content
                     else ft.Container(content=ft.Text("暂无内容"), expand=True),
                 ], spacing=10, expand=True,
@@ -9121,6 +9121,7 @@ def main(page: ft.Page):
                 # 苹果风进入动画：上浮淡入
                 full_page.opacity = 0
                 full_page.offset = ft.Offset(0, 0.015)
+                subject_page_title.visible = False
                 subject_page_content.content = full_page
                 try:
                     page.update()
@@ -9549,12 +9550,13 @@ def main(page: ft.Page):
                     btn = ft.Container(
                         content=ft.Text(s, size=16, weight=ft.FontWeight.BOLD,
                                         color="white" if is_selected else "#CCCCCC"),
-                        padding=ft.Padding(left=16, top=12, right=16, bottom=12),
-                        border_radius=12,
+                        padding=ft.Padding(left=18, top=13, right=18, bottom=13),
+                        border_radius=14,
                         bgcolor="#0A84FF" if is_selected else "#2C2C2E",
                         on_click=lambda e, ss=s: on_subject_selected(ss))
                     subj_buttons.append(btn)
-                return ft.Container(content=ft.Column(subj_buttons, spacing=6), width=100, padding=10)
+                return ft.Container(content=ft.Column(subj_buttons, spacing=8), width=104,
+                                   padding=ft.Padding(left=10, top=10, right=10, bottom=10))
 
             def build_subject_page():
                 nonlocal selected_subject_for_page
@@ -9562,9 +9564,9 @@ def main(page: ft.Page):
                 right_panel = build_function_card_grid(selected_subject_for_page)
                 return ft.Row([
                     left_panel,
-                    ft.VerticalDivider(width=1, color="#2A2E44"),
+                    ft.VerticalDivider(width=1, color=C_LINE),
                     ft.Container(content=right_panel, expand=True,
-                                 padding=ft.Padding(left=20, right=20, top=20, bottom=20)),
+                                 padding=ft.Padding(left=18, right=18, top=14, bottom=18)),
                 ], expand=True)
 
             def on_subject_selected(subj):
@@ -9575,11 +9577,12 @@ def main(page: ft.Page):
 
             main_subject_page = build_subject_page()
             subject_page_content.content = main_subject_page
+            subject_page_title = ft.Text("学科", size=34, weight=ft.FontWeight.W_700, color=C_TEXT)
             subject_page = ft.Column([
-                ft.Container(height=26),
-                ft.Text("学科", size=28, weight=ft.FontWeight.W_700, color=C_TEXT),
+                ft.Container(height=18),
+                subject_page_title,
                 ft.Container(content=subject_page_content, expand=True),
-            ], spacing=15, expand=True,
+            ], spacing=10, expand=True,
                horizontal_alignment=ft.CrossAxisAlignment.STRETCH)   # 撑满宽度，别留右侧黑边
 
             @retry_request(max_retries=3, base_delay=2)
@@ -10727,8 +10730,8 @@ def main(page: ft.Page):
                 threading.Thread(target=_job, daemon=True).start()
 
             mine_page = ft.Column([
-                ft.Container(height=26),
-                ft.Text("我的", size=28, weight=ft.FontWeight.W_700, color=C_TEXT),
+                ft.Container(height=18),
+                ft.Text("我的", size=34, weight=ft.FontWeight.W_700, color=C_TEXT),
                 u_card(ft.Column([
                 _row_btn(ft.ElevatedButton("📄 导出学习档案(.md)", icon=ft.Icons.DOWNLOAD,
                                   on_click=lambda e: _use_picker(page, on_export_md).save_file(
@@ -10742,15 +10745,15 @@ def main(page: ft.Page):
                 mine_msg,
                 ], spacing=10), radius=R_CARD),
                 ft.Divider(),
-                ft.Text("✅ 学习任务清单", size=20),
+                ft.Text("✅ 学习任务清单", size=17, weight=ft.FontWeight.W_700),
                 ft.Row([new_task_input, ft.ElevatedButton("添加", on_click=add_task)]),
                 task_list,
                 ft.Divider(),
-                ft.Text("🗑️ 回收站", size=20), recycle_list,
+                ft.Text("🗑️ 回收站", size=17, weight=ft.FontWeight.W_700), recycle_list,
                 ft.ElevatedButton("清空回收站", on_click=lambda e: (
                     empty_recycle(), refresh_recycle(), show_toast("已清空", "green"))),
                 ft.Divider(),
-                ft.Text("🧠 AI 引擎设置", size=20),
+                ft.Text("🧠 AI 引擎设置", size=17, weight=ft.FontWeight.W_700),
                 memory_dropdown := ft.Dropdown(
                     label="对话记忆长度",
                     options=[
