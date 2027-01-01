@@ -158,9 +158,28 @@ class Layout:
         """按内容估算高度（mm），不含卡片内边距。"""
         tw = self._ctext_w(width_mm if width_mm else self.content_w)
         h = self.no_h
-        h += self._lines_for(title_of(e), self.q_px, tw) * self.q_lh
-        if e.get("images"):
-            h += 62.0     # 预留照片区
+        _ttl = title_of(e)
+        _imgs_all = list(e.get("_img_urls") or []) + list((e.get("_field_img_urls") or {}).get("original") or [])
+        if not (_ttl.strip() == "（未填题干）" and _imgs_all):
+            h += self._lines_for(_ttl, self.q_px, tw) * self.q_lh
+        if e.get("images") or _imgs_all:
+            _ih_sum = 0.0
+            _ok = False
+            try:
+                import base64 as _b64
+                import io as _io
+                from PIL import Image as _PILImage
+                _urls = list(e.get("_img_urls") or [])[:2] + list((e.get("_field_img_urls") or {}).get("original") or [])[:2]
+                for _u in _urls:
+                    if "," in _u:
+                        _im = _PILImage.open(_io.BytesIO(_b64.b64decode(_u.split(",", 1)[1])))
+                        _w, _hh = _im.size
+                        if _w > 0:
+                            _ih_sum += min(88.0, tw * _hh / float(_w)) + 3.0
+                            _ok = True
+            except BaseException:
+                _ok = False
+            h += _ih_sum if _ok else 62.0
         hide = set(e.get("hide") or [])
         if self.mode in ("remind", "answer"):
             for key, lab in (("mistake", "错因"), ("idea", "我的理解"), ("answer", "答案")):
@@ -439,7 +458,10 @@ def _block_html(e, mode, lay, left, top, wmm, hmm, interactive):
     label = e.get("code") or ("%03d" % eno(e, 0))
     parts.append("<div class='no'>%s <span style='color:#666;font-weight:normal;font-size:8.5pt'>%s</span></div>"
                  % (esc(label), esc(e.get("subject") or "")))
-    parts.append("<div class='q'>%s</div>" % _fmt_multiline(title_of(e)))
+    _ttl = title_of(e)
+    _imgs0 = list(e.get("_img_urls") or []) + list((e.get("_field_img_urls") or {}).get("original") or [])
+    if not (_ttl.strip() == "（未填题干）" and _imgs0):
+        parts.append("<div class='q'>%s</div>" % _fmt_multiline(_ttl))
     for u in (e.get("_img_urls") or [])[:2]:
         parts.append("<img class='qimg' src='%s'>" % u)
     _fimg = e.get("_field_img_urls") or {}
