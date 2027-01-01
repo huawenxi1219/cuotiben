@@ -44,7 +44,7 @@ import traceback
 import http.server
 import urllib.parse
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 DEBUG = True
 _BUILD_ERRORS = []   # 记录被兜底捕获的构建错误，供巡检判定
 
