@@ -175,7 +175,7 @@ class Layout:
                         _im = _PILImage.open(_io.BytesIO(_b64.b64decode(_u.split(",", 1)[1])))
                         _w, _hh = _im.size
                         if _w > 0:
-                            _ih_sum += min(88.0, tw * _hh / float(_w)) + 3.0
+                            _ih_sum += min(195.0, tw * _hh / float(_w)) + 3.0
                             _ok = True
             except BaseException:
                 _ok = False
@@ -410,7 +410,7 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
 .card.has-printed { background:#f2f3f5; }
 .body.cols2 { column-count:2; column-gap:5mm; }
 .card .no { color:#a33; font-weight:bold; font-size:calc(11pt * var(--fs,1)); }
-.card .qimg { max-width: 100%%; max-height: 88mm; display: block; margin: 1.5mm 0; border-radius: 1mm; }
+.card .qimg { max-width: 100%%; max-height: 195mm; display: block; margin: 1.5mm 0; border-radius: 1mm; }
 .q { font-size:10.5pt; line-height:1.55; margin-top:1mm; }
 .card .sec { font-size:calc(9pt * var(--fs,1)); color:#555; margin-top:1.6mm; }
 .card .val { font-size:calc(9pt * var(--fs,1)); line-height:1.5; color:#000; }
