@@ -439,6 +439,14 @@ tr.row.sel td{background:rgba(10,132,255,.16)}
 .steps li{border-bottom:1px solid var(--sep)}
 .switch-row{font-size:13.5px}
 a{color:var(--accent)}
+
+.mfigs{display:flex;gap:10px;flex-wrap:wrap}
+.mfig{display:flex;flex-direction:column;align-items:center;gap:5px}
+.mfigs svg{max-width:150px;max-height:112px;width:auto;height:auto;border:1px solid var(--line);
+  border-radius:8px;background:#fff;padding:4px}
+.mfig .figdel{font-size:12px;line-height:1;padding:6px 10px;border-radius:8px;
+  border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.mfig .figdel:hover{color:#FF453A;border-color:#FF453A}
 </style>
 </head>
 <body>
@@ -517,8 +525,12 @@ a{color:var(--accent)}
             <span id="m_aitip" style="font-size:12px;color:var(--muted)"></span>
           </div>
           <div id="m_imgs" class="modal-imgs"></div>
+          <div id="m_figs_box" style="display:none;margin-bottom:10px">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:4px">🖼 AI 重绘的图（打印用；画错可删，原照片默认不印）</div>
+            <div id="m_figs" class="mfigs"></div>
+          </div>
           <div class="toolbar" style="margin-bottom:10px">
-            <button class="btn" id="m_ai" onclick="aiRecognize()">🤖 AI 重新识别</button>
+            <button class="btn" id="m_ai" onclick="aiRecognize()">🤖 AI 转写题干 + 重绘图</button>
             <button class="btn danger" onclick="deleteCur()">删除</button>
             <div style="flex:1"></div>
             <button class="btn primary" onclick="saveCur()">💾 保存</button>
@@ -556,6 +568,7 @@ a{color:var(--accent)}
               <label style="font-size:13px"><input type="checkbox" id="m_show_mistake" checked> 打印错因</label>
               <label style="font-size:13px"><input type="checkbox" id="m_show_idea" checked> 打印我的理解</label>
               <label style="font-size:13px"><input type="checkbox" id="m_show_answer" checked> 打印答案</label>
+              <label style="font-size:13px"><input type="checkbox" id="m_show_photo"> 印原照片</label>
               <label style="font-size:13px"><input type="checkbox" id="m_cols2"> 双栏排版</label>
               <span style="font-size:13px;color:var(--muted)">宽度：</span>
         <label style="font-size:13px"><input type="checkbox" id="m_half"> 半宽（和下一题并排）</label>
@@ -808,6 +821,24 @@ a{color:var(--accent)}
 let STATE = { errors: [], subjects: {}, total: 0, lan_ip: "" };
 let curSubject = "";
 let curId = null;
+let curFigs = [];
+function renderFigs(){
+  const box = $('m_figs'), wrap = $('m_figs_box');
+  if (!box || !wrap) return;
+  wrap.style.display = (curFigs && curFigs.length) ? 'block' : 'none';
+  box.innerHTML = (curFigs || []).map((f, i) =>
+    '<div class="mfig">' + ((f && f.svg) || '') +
+    '<button type="button" class="figdel" onclick="removeFig(' + i + ')" aria-label="删除这张重绘图">✕ 删除这张图</button></div>').join('');
+}
+function removeFig(i){
+  if (!curFigs || i < 0 || i >= curFigs.length) return;
+  curFigs.splice(i, 1);
+  renderFigs();
+  const tip = $('m_aitip');
+  if (tip) tip.textContent = curFigs.length
+    ? '已删除 1 张重绘图，记得点保存'
+    : '重绘图已全部删除；想用原照片就勾选「印原照片」再保存';
+}
 let onlyUnprinted = false;
 
 const $ = (id) => document.getElementById(id);
@@ -916,6 +947,9 @@ function openEdit(id) {
   $('m_mistake').value = e.mistake || '';
   $('m_idea').value = e.idea || '';
   $('m_answer').value = e.answer || '';
+  curFigs = (e.figs || []).slice();
+  renderFigs();
+  if ($('m_show_photo')) $('m_show_photo').checked = !!e.show_photo;
   const hide = e.hide || [];
   $('m_show_mistake').checked = hide.indexOf('mistake') < 0;
   $('m_show_idea').checked = hide.indexOf('idea') < 0;
@@ -956,7 +990,9 @@ async function aiRecognize() {
     if (j.ok) {
       if (j.original) $('m_original').value = j.original;
       if (j.subject) $('m_subject').value = j.subject;
-      tip.textContent = '✅ 已识别，检查后点保存';
+      if (j.figs) { curFigs = j.figs; renderFigs(); }
+      tip.textContent = '✅ 已识别' + ((j.figs && j.figs.length) ? ('，重绘了 ' + j.figs.length + ' 张图') : '') + '，检查后点保存';
+      if (j.figs && j.figs.length && $('m_show_photo')) $('m_show_photo').checked = false;
     } else {
       tip.textContent = '❌ ' + (j.error || '识别失败');
     }
@@ -1061,6 +1097,8 @@ async function saveCur() {
     mistake: $('m_mistake').value,
     idea: $('m_idea').value,
     answer: $('m_answer').value,
+    figs: curFigs,
+    show_photo: $('m_show_photo') ? $('m_show_photo').checked : false,
   };
   const hide = [];
   if (!$('m_show_mistake').checked) hide.push('mistake');

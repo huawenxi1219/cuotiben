@@ -137,6 +137,8 @@ def _payload():
                 "wide": e.get("wide") or "half",
                 "images": [x for x in (e.get("images") or []) if isinstance(x, str)],
                 "imgs": ["/img/" + x for x in (e.get("images") or []) if isinstance(x, str)],
+                "figs": e.get("figs") or [],
+                "show_photo": bool(e.get("show_photo")),
             }
             for e in rows
         ],
@@ -1116,8 +1118,25 @@ def _data_uri(fn):
         return ""
 
 
+def _sanitize_svg(svg):
+    """去掉脚本/事件属性，只留纯 SVG 图形。"""
+    try:
+        import re as _re
+        svg = str(svg or "").strip()
+        svg = _re.sub(r"(?is)<script[^>]*>.*?</script>", "", svg)
+        svg = _re.sub(r"(?is)<foreignObject[^>]*>.*?</foreignObject>", "", svg)
+        svg = _re.sub(r"(?is)<\s*(style|iframe|object|embed)\b[^>]*>.*?</\s*\1\s*>", "", svg)
+        svg = _re.sub(r"(?is)<\s*/?\s*(style|iframe|object|embed)\b[^>]*>", "", svg)
+        svg = _re.sub(r"(?i)\son[a-z]+\s*=\s*(\"[^\"]*\"|'[^']*')", "", svg)
+        svg = _re.sub(r"(?i)\s(?:xlink:)?href\s*=\s*(\"[^\"]*\"|'[^']*')", "", svg)
+        return svg.strip()
+    except BaseException:
+        return ""
+
+
 def _ai_ocr(fn, subject_hint=""):
-    """识别一张错题照片：返回 {"subject","original","ok","error"}"""
+    """识别一张错题照片：返回 {"subject","original","figs","ok","error"}
+    figs: [{title, svg}] —— 题目里的示意图由 AI 重绘成干净的黑白 SVG（可打印）。"""
     cfg = _ai_cfg()
     key = (cfg.get("api_key") or "").strip()
     if not key:
@@ -1127,10 +1146,18 @@ def _ai_ocr(fn, subject_hint=""):
         return {"ok": False, "error": "图片读不到"}
     prompt = (
         "你是错题整理助手。图里是一道中学题的拍照，可能带草稿、笔迹、空白答题框。\n"
-        "请：1) 只抄出**正式题目文字**，忽略草稿/涂改/手写计算/答题空白；"
-        "2) 判断学科（数学/物理/化学/英语/生物/语文/其他）；"
-        "3) 公式用普通字符和 Unicode（如 x²、√3、≤），不要 LaTeX。\n"
-        "只输出 JSON，不要解释：{\"subject\":\"数学\",\"original\":\"题干原文\"}"
+        "请做三件事：\n"
+        "1) 只抄出**正式题目文字**，忽略草稿/涂改/手写计算/答题空白；公式用普通字符和 Unicode（如 x²、√3、≤），不要 LaTeX；"
+        "被草稿遮住看不清的字按题意推断，实在不确定就照上下文补。\n"
+        "2) 判断学科（数学/物理/化学/英语/生物/语文/其他）。\n"
+        "3) 看题目里有没有**配图 / 示意图 / 坐标图**。有的话，把每一张图**重画成干净的黑白 SVG**（像教科书插图）：\n"
+        "   - 只画图本身，不要画题目文字；白底黑线\n"
+        "   - 只用 line / path / text / polygon / circle / rect；线宽 3~4，字号 18~24，黑色\n"
+        "   - 忠实表达几何关系与标注（θ、F、m、t/s、F/N、2√3mg、8、O 等）\n"
+        "   - 每张图单独一个 <svg viewBox=\"0 0 420 320\" xmlns=\"http://www.w3.org/2000/svg\">…</svg>\n"
+        "   - 如果只是没用的图 / 没有图，figs 就给 []\n"
+        "只输出 JSON，不要解释、不要 markdown 代码块：\n"
+        "{\"subject\":\"物理\",\"original\":\"题干原文\",\"figs\":[{\"title\":\"图1\",\"svg\":\"<svg ...>...</svg>\"}]}"
     )
     if subject_hint:
         prompt += "\n提示：用户已选学科为「%s」，可以纠正。" % subject_hint
@@ -1143,7 +1170,7 @@ def _ai_ocr(fn, subject_hint=""):
                 {"type": "text", "text": prompt},
             ],
         }],
-        "max_tokens": 2000,
+        "max_tokens": 12000,
     }
     try:
         req = urllib.request.Request(
@@ -1151,7 +1178,7 @@ def _ai_ocr(fn, subject_hint=""):
             data=json.dumps(payload).encode("utf-8"),
             headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=120) as r:
+        with urllib.request.urlopen(req, timeout=300) as r:
             data = json.loads(r.read().decode("utf-8"))
         content = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
         mt = None
@@ -1166,7 +1193,17 @@ def _ai_ocr(fn, subject_hint=""):
             return {"ok": False, "error": "AI 没返回可解析的 JSON", "raw": content[:300]}
         subj = (mt.get("subject") or "").strip()
         orig = (mt.get("original") or "").strip()
-        return {"ok": True, "subject": subj, "original": orig}
+        figs = []
+        for fg in (mt.get("figs") or []):
+            if isinstance(fg, dict):
+                svg = _sanitize_svg(fg.get("svg") or "")
+                title = str(fg.get("title") or "").strip()
+            else:
+                svg = _sanitize_svg(fg)
+                title = ""
+            if svg and "<svg" in svg:
+                figs.append({"title": title, "svg": svg})
+        return {"ok": True, "subject": subj, "original": orig, "figs": figs}
     except Exception as ex:
         return {"ok": False, "error": str(ex)[:200]}
 
@@ -2023,7 +2060,7 @@ class H(BaseHTTPRequestHandler):
                             old_sub = e.get("subject") or ""
                             for k, v in fields.items():
                                 if k in ("subject", "original", "mistake", "idea",
-                                         "answer", "status", "no"):
+                                         "answer", "status", "no", "figs", "show_photo"):
                                     e[k] = v
                             if "status" in fields:
                                 e["status"] = fields["status"]
@@ -2393,6 +2430,8 @@ class H(BaseHTTPRequestHandler):
                             if _key(e) == eid:
                                 if res.get("original"):
                                     e["original"] = res["original"]
+                                if isinstance(res.get("figs"), list):
+                                    e["figs"] = res["figs"]
                                 if res.get("subject"):
                                     old_sub = e.get("subject") or ""
                                     e["subject"] = res["subject"]
@@ -2576,6 +2615,8 @@ class H(BaseHTTPRequestHandler):
                                                 e["subject"] = r["subject"]
                                                 e["no"] = _free_no([x for x in rows if x is not e], r["subject"])
                                                 e["code"] = _make_code(r["subject"], e["no"])
+                                            if isinstance(r.get("figs"), list):
+                                                e["figs"] = r["figs"]
                                             break
                                     _save_errs(rows)
                                 print("[OCR] 完成 %s" % f)

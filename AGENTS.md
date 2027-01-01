@@ -41,7 +41,13 @@ Apple Human Interface Guidelines 语料已从 GitHub 下载到本地：
 - 接口：`/api/page/current`、`/api/page/add`、`/api/page/remove`、`/api/page/print`、`/api/page/reprint`、`/api/page/copy`、`/api/pages`、`/page/<code>`；手机 `/m`（查看/搜索）、`/phone`（拍照）、`/mb`（手机排版：加题/移除/上下移/预览/触发电脑打印/存档）
 - 测试：用 `_run_safe.py` 跑（会备份/还原真实数据），别直接跑会改真实数据的脚本；**不要向真实打印机发测试任务**（用 `__test__` 假打印机）
 - 图片/OCR：`data/pc_ai.json` 里的 key；服务重启：`pythonw.exe _pcwork\watchdog.py`
+- AI 识别（`_ai_ocr`）：一次返回**题干文字 + 重绘示意图**；重绘图存在该题的 `figs: [{title, svg}]`（`errors.jsonl`），前端可预览/单张删除。打印默认用「文字题干 + 重绘图」、**不印原照片**；勾选「印原照片」（`show_photo: true`）或在没有文字且没有重绘图时才印原照片。
 
+
+## 3.5 推送后不要等打包（省 token）
+
+- `git push` 后**直接结束回复**，不要轮询 GitHub Actions / 等 Release 完成——用户那边会自己看到打包结果。
+- 告诉用户「已推送，会自动打包」即可。
 
 ## 4. 智能体直接操作错题本（用户授权）
 

@@ -160,9 +160,23 @@ class Layout:
         h = self.no_h
         _ttl = title_of(e)
         _imgs_all = list(e.get("_img_urls") or []) + list((e.get("_field_img_urls") or {}).get("original") or [])
-        if not (_ttl.strip() == "（未填题干）" and _imgs_all):
+        _figs = e.get("figs") or []
+        _has_txt = bool(_ttl.strip()) and _ttl.strip() != "（未填题干）"
+        if not (_ttl.strip() == "（未填题干）" and (_imgs_all or _figs)):
             h += self._lines_for(_ttl, self.q_px, tw) * self.q_lh
-        if e.get("images") or _imgs_all:
+        for _fg in _figs:
+            _svg = _fg.get("svg") if isinstance(_fg, dict) else str(_fg)
+            _ar = 320.0 / 420.0
+            try:
+                import re as _re2
+                _mm = _re2.search(r"viewBox\s*=\s*[\"']\s*([0-9.]+)[ ,]+([0-9.]+)[ ,]+([0-9.]+)[ ,]+([0-9.]+)", _svg or "")
+                if _mm and float(_mm.group(3)) > 0:
+                    _ar = float(_mm.group(4)) / float(_mm.group(3))
+            except BaseException:
+                pass
+            h += min(72.0, tw * _ar) + 3.0
+        _show_photo = bool(e.get("show_photo")) or (not _has_txt and not _figs)
+        if _show_photo and (e.get("images") or _imgs_all):
             _ih_sum = 0.0
             _ok = False
             try:
@@ -410,7 +424,9 @@ body { font-family: "Microsoft YaHei", "SimSun", sans-serif; color:#000; }
 .card.has-printed { background:#f2f3f5; }
 .body.cols2 { column-count:2; column-gap:5mm; }
 .card .no { color:#a33; font-weight:bold; font-size:calc(11pt * var(--fs,1)); }
-.card .qimg { max-width: 100%%; max-height: 195mm; display: block; margin: 1.5mm 0; border-radius: 1mm; }
+.card .qimg { max-width: calc(100%% * var(--fs,1)); max-height: calc(195mm * var(--fs,1)); display: block; margin: 1.5mm 0; border-radius: 1mm; }
+.card .fig { margin: 1.5mm 0 2mm; text-align: center; }
+.card .fig svg { display: block; margin: 0 auto; width: calc(100%% * var(--fs,1)); height: auto; max-height: calc(72mm * var(--fs,1)); }
 .q { font-size:10.5pt; line-height:1.55; margin-top:1mm; }
 .card .sec { font-size:calc(9pt * var(--fs,1)); color:#555; margin-top:1.6mm; }
 .card .val { font-size:calc(9pt * var(--fs,1)); line-height:1.5; color:#000; }
@@ -460,13 +476,21 @@ def _block_html(e, mode, lay, left, top, wmm, hmm, interactive):
                  % (esc(label), esc(e.get("subject") or "")))
     _ttl = title_of(e)
     _imgs0 = list(e.get("_img_urls") or []) + list((e.get("_field_img_urls") or {}).get("original") or [])
-    if not (_ttl.strip() == "（未填题干）" and _imgs0):
+    _figs = e.get("figs") or []
+    _has_txt = bool(_ttl.strip()) and _ttl.strip() != "（未填题干）"
+    if _has_txt:
         parts.append("<div class='q'>%s</div>" % _fmt_multiline(_ttl))
-    for u in (e.get("_img_urls") or [])[:2]:
-        parts.append("<img class='qimg' src='%s'>" % u)
+    for _fg in _figs:
+        _svg = _fg.get("svg") if isinstance(_fg, dict) else str(_fg)
+        if _svg and "<svg" in _svg:
+            parts.append("<div class='fig'>%s</div>" % _svg)
+    _show_photo = bool(e.get("show_photo")) or (not _has_txt and not _figs)
+    if _show_photo:
+        for u in (e.get("_img_urls") or [])[:2]:
+            parts.append("<img class='qimg' src='%s'>" % u)
+        for u in ((e.get("_field_img_urls") or {}).get("original") or [])[:2]:
+            parts.append("<img class='qimg' src='%s'>" % u)
     _fimg = e.get("_field_img_urls") or {}
-    for u in (_fimg.get("original") or [])[:2]:
-        parts.append("<img class='qimg' src='%s'>" % u)
     fh = e.get("field_h") or {}
     if not isinstance(fh, dict):
         fh = {}
