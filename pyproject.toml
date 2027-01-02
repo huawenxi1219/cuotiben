@@ -6,7 +6,7 @@
 
 [project]
 name = "chiyu-study"
-version = "1.2.0"
+version = "1.2.1"
 description = "池鱼Study"
 requires-python = ">=3.9"
 dependencies = [

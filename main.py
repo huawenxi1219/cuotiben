@@ -44,7 +44,7 @@ import traceback
 import http.server
 import urllib.parse
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 DEBUG = True
 _BUILD_ERRORS = []   # 记录被兜底捕获的构建错误，供巡检判定
 
@@ -3885,7 +3885,18 @@ def main(page: ft.Page):
                     complete_btn.disabled = len(selected_files) == 0
                     page.update()
 
+                def _set_pick_waiting(waiting):
+                    """点击后立刻把按钮变成“正在打开相册…”，别让人以为没点上。"""
+                    try:
+                        pick_btn.disabled = bool(waiting)
+                        pick_btn.text = "⏳ 正在打开相册…" if waiting else button_text
+                        pick_btn.icon = ft.Icons.HOURGLASS_TOP if waiting else ft.Icons.ATTACH_FILE
+                    except BaseException as _be:
+                        _diag_log(_be, "Lpicker_waiting")
+
                 def handle_picker_result(e: ft.FilePickerResultEvent):
+                    # 选完或取消都先把按钮恢复（取消时 e.files 为空）
+                    _set_pick_waiting(False)
                     if e.files:
                         for f in e.files:
                             ext = os.path.splitext(f.name)[1].lower()
@@ -3900,6 +3911,11 @@ def main(page: ft.Page):
                                 selected_files.append(saved)
                         refresh_file_list()
                         show_toast(f"已添加 {len(e.files)} 个文件", "green")
+                    else:
+                        try:
+                            page.update()
+                        except BaseException:
+                            pass
 
                 def remove_file(idx):
                     if 0 <= idx < len(selected_files):
@@ -3917,10 +3933,26 @@ def main(page: ft.Page):
                         refresh_file_list()
 
                 def pick_files(e):
-                    _use_picker(page, handle_picker_result).pick_files(
-                        allow_multiple=True,
-                        file_type=ft.FilePickerFileType.IMAGE)
+                    if pick_btn.disabled:
+                        return
+                    _set_pick_waiting(True)
+                    try:
+                        page.update()
+                    except BaseException:
+                        pass
+                    try:
+                        _use_picker(page, handle_picker_result).pick_files(
+                            allow_multiple=True,
+                            file_type=ft.FilePickerFileType.IMAGE)
+                    except BaseException as _ex:
+                        _set_pick_waiting(False)
+                        try:
+                            page.update()
+                        except BaseException:
+                            pass
+                        show_toast("打开相册失败，请再试一次", "red")
 
+                pick_btn = ft.ElevatedButton(button_text, icon=ft.Icons.ATTACH_FILE, on_click=pick_files)
                 complete_btn = ft.ElevatedButton(
                     "✅ 完成上传", icon=ft.Icons.DONE,
                     on_click=lambda e: on_complete(selected_files) if on_complete else None,
@@ -3946,7 +3978,7 @@ def main(page: ft.Page):
                     page.update()
 
                 return ft.Column([
-                    ft.ElevatedButton(button_text, icon=ft.Icons.ATTACH_FILE, on_click=pick_files),
+                    pick_btn,
                     file_list,
                     progress_row,
                     complete_btn,
@@ -4234,6 +4266,7 @@ def main(page: ft.Page):
                     threading.Thread(target=_work, daemon=True).start()
 
                 try:
+                    show_toast("正在打开相册…", "info", duration=2.2)
                     _use_picker(page, _on_files).pick_files(
                         allow_multiple=True, file_type=ft.FilePickerFileType.IMAGE)
                 except Exception as _ex:
@@ -4407,8 +4440,8 @@ def main(page: ft.Page):
                 ], spacing=12)),
                 u_card(ft.Column([
                     picker_col1,
-                    ft.Text("草稿太多识别不清？可以直接传搜题 App 的题干截图；"
-                            "或者保存后打印时打开「印题图」，会印成黑白线稿",
+                    ft.Text("草稿太多识别不清？可以直接传搜题 App 的题干截图。"
+                            "打印前在电脑工作台点「AI 转写题干 + 重绘图」，会重新排好文字和示意图。",
                             size=11, color=C_TEXT2),
                 ], spacing=6)),
                 u_section("错因与思路", "🧠"),
@@ -6224,8 +6257,12 @@ def main(page: ft.Page):
                     show_toast(f"已添加 {len(saved)} 张图片，按发送即可", "green")
 
                 def pick_chat_image():
-                    _use_picker(page, on_chat_img_picked).pick_files(
-                        allow_multiple=True, file_type=ft.FilePickerFileType.IMAGE)
+                    try:
+                        show_toast("正在打开相册…", "info", duration=2.2)
+                        _use_picker(page, on_chat_img_picked).pick_files(
+                            allow_multiple=True, file_type=ft.FilePickerFileType.IMAGE)
+                    except Exception as _ex:
+                        show_toast(f"打开相册失败：{str(_ex)[:40]}", "red")
 
 
                 result_col = ft.Column([
@@ -11043,6 +11080,12 @@ def main(page: ft.Page):
                 ft.Stack([current_page, chat_dialog, contact_panel, ball_container],
                          expand=True, fit=ft.StackFit.EXPAND),
             ], expand=True, fit=ft.StackFit.EXPAND))
+            # 预热共享 FilePicker：否则启动后第一次点“选择图片”才创建控件，会明显等一会儿
+            try:
+                _use_picker(page, None)
+                page.update()
+            except BaseException as _be:
+                _diag_log(_be, "Lpicker_prewarm")
             print("步骤7: UI 加载完成")
 
         load_ui()
