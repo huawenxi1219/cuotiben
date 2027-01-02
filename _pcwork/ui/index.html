@@ -608,12 +608,14 @@ a{color:var(--accent)}
         <div class="thumbs" id="thumbs"></div>
         <div class="phone-box">
           <div>
-            <div style="font-size:12px;color:var(--muted);margin-bottom:6px">手机扫码打开 → 拍照自动传到这里</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:6px">📱 手机扫码 → 直接调起相机（不用选图）→ 拍完自动进「错题本」，AI 自动转写题干 + 重绘</div>
             <div style="font-family:Consolas,monospace;font-size:15px;color:#DCE6FF" id="phoneUrl">—</div>
+            <button class="btn" style="margin-top:8px" onclick="switchView('errors'); loadState();">去错题本看新拍的题</button>
           </div>
           <img id="qrImg" style="width:92px;height:92px;border-radius:8px;background:#fff;padding:4px">
         </div>
         <p style="font-size:12px;color:var(--muted);margin-top:8px">
+          扫码拍的照片会直接存成错题（AI 在后台处理，稍等片刻），不会出现在下面的待归类列表里。<br>
           也可以：手机照片用数据线拷到电脑，再拖进上面方框。
         </p>
       </div>
@@ -1337,7 +1339,7 @@ function switchView(name) {
   if (name === 'pages') pgLoad();
   if (name === 'import') { initPhoneUrl(); pollPending(); }
   if (name === 'notes') loadNotes();
-  if (name === 'errors') loadTray();
+  if (name === 'errors') { loadTray(); loadState(); }
   if (name === 'print') loadPrintStatus();
   if (name === 'sync') loadAutostart();
   try { location.hash = name; } catch (e) {}
